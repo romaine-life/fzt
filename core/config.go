@@ -44,6 +44,11 @@ type Config struct {
 	// draws the query in its own text box, from Session.GetPromptState, and
 	// keeps sending keys to the session. Renderer-only.
 	HidePromptBar bool
+	// FitHeight draws the tree view no taller than it needs (FitRows,
+	// at most the host's height), so a short list leaves no empty rows
+	// in its box: the session's frame is that many rows, for a host that
+	// places the box by its bottom row (at-claude's menu over its composer).
+	FitHeight bool
 	// ShowPanel reserves PanelRows rows above the search box for State.Panel,
 	// the latest command result (fzt-automate --popup). Renderer layout, and
 	// the click row math here, account for it.

@@ -23,8 +23,11 @@ type Session struct {
 	cfg        core.Config
 	searchCols []int
 	screen     *MemScreen
-	drawTree   DrawTreeFunc
-	drawFlat   DrawFunc
+	// width and height are the host's size; the screen is shorter while
+	// Config.FitHeight fits the tree view to its rows.
+	width, height int
+	drawTree      DrawTreeFunc
+	drawFlat      DrawFunc
 }
 
 // SessionFrame is the result of rendering: ANSI text plus cursor position.
@@ -59,6 +62,8 @@ func NewSession(items []core.Item, cfg core.Config, w, h int, drawFlat DrawFunc)
 		cfg:        cfg,
 		searchCols: searchCols,
 		screen:     NewMemScreen(w, h),
+		width:      w,
+		height:     h,
 		drawFlat:   drawFlat,
 	}
 }
@@ -83,18 +88,30 @@ func NewTreeSession(items []core.Item, cfg core.Config, w, h int, drawTree DrawT
 		cfg:        cfg,
 		searchCols: searchCols,
 		screen:     NewMemScreen(w, h),
+		width:      w,
+		height:     h,
 		drawTree:   drawTree,
 		drawFlat:   drawFlat,
 	}
 }
 
 // Render draws the current state onto the MemScreen and returns an ANSI frame.
+// With Config.FitHeight the tree view's frame is only the rows it needs
+// (core.FitRows), so it has as many lines.
 func (sess *Session) Render() SessionFrame {
-	sess.screen.Clear()
 	ctx := sess.state.TopCtx()
-	if ctx.TreeExpanded != nil && sess.drawTree != nil {
-		w, h := sess.screen.Size()
-		sess.drawTree(sess.screen, sess.state, sess.cfg, w, 0, h)
+	tree := ctx.TreeExpanded != nil && sess.drawTree != nil
+	h := sess.height
+	if tree && sess.cfg.FitHeight {
+		h = core.FitRows(sess.state, sess.cfg, sess.height)
+	}
+	if w, sh := sess.screen.Size(); w != sess.width || sh != h {
+		sess.screen = NewMemScreen(sess.width, h)
+	} else {
+		sess.screen.Clear()
+	}
+	if tree {
+		sess.drawTree(sess.screen, sess.state, sess.cfg, sess.width, 0, h)
 	} else if sess.drawFlat != nil {
 		sess.drawFlat(sess.screen, sess.state, sess.cfg)
 	}
@@ -107,6 +124,7 @@ func (sess *Session) Render() SessionFrame {
 
 // Resize changes the terminal dimensions and re-renders.
 func (sess *Session) Resize(w, h int) SessionFrame {
+	sess.width, sess.height = w, h
 	sess.screen = NewMemScreen(w, h)
 	return sess.Render()
 }
