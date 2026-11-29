@@ -46,6 +46,8 @@ type Result struct {
 //   - +1 per matched character
 //   - +2 instead if the match is consecutive (immediately follows previous match)
 //   - +3 bonus if the match is at position 0 or immediately after a word boundary
+//
+// A hyphen in the query matches a hyphen or a space in the text (runesMatch).
 func FuzzyMatch(text, query string) *Result {
 	if query == "" {
 		return &Result{Score: 0, Indices: nil}
@@ -63,7 +65,7 @@ func FuzzyMatch(text, query string) *Result {
 	var indices []int
 
 	for i := 0; i < len(textRunes) && qi < len(queryRunes); i++ {
-		if textRunes[i] == queryRunes[qi] {
+		if runesMatch(textRunes[i], queryRunes[qi]) {
 			indices = append(indices, i)
 			if lastMatch == i-1 {
 				score += 2 // consecutive
@@ -83,6 +85,22 @@ func FuzzyMatch(text, query string) *Result {
 	}
 
 	return &Result{Score: score, Indices: indices}
+}
+
+// runesMatch reports whether a query rune matches a text rune. A hyphen and a
+// space count as the same character, since names use either for the same
+// thing ("string lab" against the program string-lab): typing "string-lab"
+// finds "string lab". The query is split on whitespace before it gets here, so
+// in practice this is a typed hyphen matching a space in the text.
+func runesMatch(t, q rune) bool {
+	if t == q {
+		return true
+	}
+	return isHyphenOrSpace(t) && isHyphenOrSpace(q)
+}
+
+func isHyphenOrSpace(r rune) bool {
+	return r == '-' || r == ' '
 }
 
 func isWordBoundary(r rune) bool {

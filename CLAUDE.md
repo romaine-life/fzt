@@ -74,7 +74,7 @@ Items with the same name in different folders are uniquely searchable. Ancestor 
 
 ### Per-character scoring (FuzzyMatch)
 
-Left-to-right character scan: +1 per match, +2 if consecutive, +3 bonus at position 0 or after a word boundary (space, `/`, `-`, `_`, `>`).
+Left-to-right character scan: +1 per match, +2 if consecutive, +3 bonus at position 0 or after a word boundary (space, `/`, `-`, `_`, `>`). A hyphen and a space count as the same character (`runesMatch`), so `string-lab` finds `string lab` at the score of an exact match; the query is split on whitespace first, so in practice a typed hyphen matches a space.
 
 ## Tree State
 
@@ -129,6 +129,10 @@ All in `core/input.go`:
 - `gopkg.in/yaml.v3` -- YAML tree loading.
 
 ## Change Log
+
+### 2026-11-29 (hyphen matches space)
+
+- A typed hyphen matches a hyphen or a space. The at menu's `string lab` entry (program `string-lab`) vanished when `string-lab` was typed, since no name or description held the hyphen, and tmux bindings whose long descriptions happened to contain the letters took the top rows. Menu names use either style (`guitar tabs`, `fisch-coach`), so which one a name uses can't be predicted. Nelson: "hypen and space could probably just be counted as equivalent, its ambiguous when one will be chosen over the other". Underscore is left out. OpenProject FZT2-9.
 
 ### 2026-11-18 (checklists)
 
