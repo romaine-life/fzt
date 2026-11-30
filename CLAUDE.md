@@ -25,14 +25,15 @@ Repo: `D:\repos\fzt`
 
 ## Building
 
-```
+```sh
 go build ./...
 ```
 
 This repo ships no binary; a release is a Go-module tag. The `fzt` CLI (interactive picker, plus `--filter` for non-interactive ranking) is `cmd/fzt` in `romaine-life/fzt-terminal`.
 
 Tests:
-```
+
+```sh
 go test ./core/...
 ```
 
@@ -196,32 +197,38 @@ All in `core/input.go`:
 
 ### 2026-04-20
 
-**core/input.go**
+In `core/input.go`:
+
 - `HandleSearchKey` Escape handler: first Escape with a non-empty query and `NavMode=false` now flips `NavMode=true` and preserves the query (the same transition the backtick binding already performed). Second Escape falls through to the existing clear-query cascade. Mirrors Vim's insert→normal gesture so Vim muscle memory carries over to fzt's search. Fixes #12.
 
 ### 2026-04-09
 
-**core/input.go**
+In `core/input.go`:
+
 - Enter-on-folder fix: Enter on a folder the user is already scoped into is now a no-op (or triggers the folder's link URL if it has one). Prevents repeated `PushScope` stacking scope levels. Guard added in both `HandleTreeKey` and `HandleSearchKey` Enter handlers.
 - `syncQueryToCursor`: New function. When navigating Up/Down in search mode, the search query updates to match the highlighted item's name and stale `Filtered` results are cleared. Makes the search bar follow the cursor in nav mode.
 
-**core/tree.go**
+In `core/tree.go`:
+
 - `TitleOverride` + `TitleStyle` fields on `State`: `TitleOverride` replaces the default console title when set. `TitleStyle` controls color (0=default cyan, 1=green success, 2=red error). Added `SetTitle`/`ClearTitle` methods that evict all ambient displays (`SyncTimerShown` etc.).
 - `SyncIcon`, `SyncNextCheck`, `SyncTimerShown` fields on `State`: Infrastructure for background sync check. `SyncIcon` shows in top-right corner when sync is available. `SyncNextCheck` tracks next check timestamp. `SyncTimerShown` enables live countdown display.
 - `JWTSecret`, `ConfigDir` fields on `State`: JWT secret sourced from OS credential store. `ConfigDir` for sync state files.
 - `RecalcNameColWidth` removed: Column width is no longer recalculated globally after command injection. The description column now flows naturally with visible content.
 
-**core/config.go**
+In `core/config.go`:
+
 - `Config.ConfigDir` added: Plumbed from automate `main.go` through to `State` for sync operations.
 - `Config.InitialMenuVersion` added: Persisted menu version for conflict detection on save.
 
 ### 2026-04-10
 
-**core/model.go**
+In `core/model.go`:
+
 - `ItemAction` struct: `{Type, Target}` replaces the old `Item.URL` string and `Item.Action` string with a single structured pointer (`*ItemAction`). Type is "url", "command", or "function"; Target is the value. nil = informational or folder.
 - `IsProperty`, `PropertyOf`, `PropertyKey` fields on `Item`: Support temporary property items for inspect mode. `PropertyKey` values: "name", "description", "url", "action".
 
-**core/tree.go**
+In `core/tree.go`:
+
 - `EditMode`, `EditBuffer`, `EditTargetIdx`, `EditOrigName` fields on `State`: Edit mode infrastructure for rename/property editing.
 - `Dirty`, `MenuVersion` fields on `State`: Track unsaved changes and current menu version for conflict detection.
 - `InspectTargetIdx`, `InspectItemIdxs` fields on `State`: Inspect mode state — which item is being inspected and the indices of its temporary property items.
@@ -230,13 +237,15 @@ All in `core/input.go`:
 - `CanDelete`: Prevents deleting items in the active scope chain.
 - `SerializeTree`: Converts AllItems back to nested `[]interface{}` for API persistence. Decomposes `*ItemAction` into separate "url"/"action" keys for backwards-compatible JSON.
 
-**core/input.go**
+In `core/input.go`:
+
 - `handleRenameKey`: New key handler for rename/property edit mode. Processes typing, backspace, Enter (confirm), Escape (cancel). Property edits update the parent item's fields or `*ItemAction`.
 - Folder-URL checks updated: `item.URL != ""` → `item.Action != nil && item.Action.Type == "url"`.
 
-**core/yaml.go**
+In `core/yaml.go`:
+
 - `entryToAction`: Converts YAML `url`/`action` strings into `*ItemAction`. URL takes precedence (type "url"). Keeps YAML format backwards-compatible.
 
-**render/session.go**
-- `SelectedURL` updated: Reads from `Action.Target` when `Action.Type == "url"` instead of the removed `Item.URL` field.
+In `render/session.go`:
 
+- `SelectedURL` updated: Reads from `Action.Target` when `Action.Type == "url"` instead of the removed `Item.URL` field.
