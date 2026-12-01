@@ -1,0 +1,5 @@
+# The Rust fzt (rust/) as a workspace from the repository root, where CI and Cargo git
+# dependencies look, as logline does.
+[workspace]
+members = ["rust"]
+resolver = "3"

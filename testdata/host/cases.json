@@ -1,0 +1,4670 @@
+{
+ "about": "Shared cases for the Go and Rust fzt (FZT2-10): menus, key presses, and the frame fzt answers each with. Written in fzt-terminal's host/suite_test.go and recorded from it; the Rust fzt replays them (rust/tests/host_cases.rs). Generated: record again rather than edit.",
+ "engineVersion": "v0.0.0-suite",
+ "cases": [
+  {
+   "name": "open",
+   "menu": "\n- name: \"radio\"\n  description: \"Radios\"\n  children:\n    - name: \"ambient electronic\"\n      description: \"Radio from a random song in ambient electronic\"\n      action: \"radio-random:ambient\"\n    - name: \"from this song\"\n      description: \"Radio from the song playing now\"\n      action: \"radio-current\"\n- name: \"search\"\n  description: \"Search Spotify\"\n  action: \"search\"\n- name: \"playlists\"\n  description: \"Your playlists\"\n  children:\n    - name: \"liked\"\n      action: \"playlist:liked\"\n    - name: \"focus\"\n      description: \"Deep focus\"\n      action: \"playlist:focus\"\n    - name: \"more\"\n      children:\n        - name: \"rare\"\n          action: \"playlist:rare\"\n- name: \"docs\"\n  description: \"A folder with a link\"\n  url: \"https://example.com/docs\"\n  children:\n    - name: \"readme\"\n      url: \"https://example.com/readme\"\n",
+   "options": {
+    "title": "spt",
+    "width": 80,
+    "height": 20,
+    "frontend": "spt",
+    "version": "v0.25.1-126",
+    "commands": [
+     {
+      "name": "reload menu",
+      "description": "Read the menu file again",
+      "action": "reload-menu"
+     }
+    ]
+   },
+   "steps": null,
+   "want": [
+    "c9264a2d0446ebc3"
+   ]
+  },
+  {
+   "name": "open with no app name",
+   "menu": "\n- name: \"radio\"\n  description: \"Radios\"\n  children:\n    - name: \"ambient electronic\"\n      description: \"Radio from a random song in ambient electronic\"\n      action: \"radio-random:ambient\"\n    - name: \"from this song\"\n      description: \"Radio from the song playing now\"\n      action: \"radio-current\"\n- name: \"search\"\n  description: \"Search Spotify\"\n  action: \"search\"\n- name: \"playlists\"\n  description: \"Your playlists\"\n  children:\n    - name: \"liked\"\n      action: \"playlist:liked\"\n    - name: \"focus\"\n      description: \"Deep focus\"\n      action: \"playlist:focus\"\n    - name: \"more\"\n      children:\n        - name: \"rare\"\n          action: \"playlist:rare\"\n- name: \"docs\"\n  description: \"A folder with a link\"\n  url: \"https://example.com/docs\"\n  children:\n    - name: \"readme\"\n      url: \"https://example.com/readme\"\n",
+   "options": {
+    "title": "fzt",
+    "width": 50,
+    "height": 20,
+    "frontend": "",
+    "version": "",
+    "commands": null
+   },
+   "steps": null,
+   "want": [
+    "4737894e73f0fedf"
+   ]
+  },
+  {
+   "name": "search and pick",
+   "menu": "\n- name: \"radio\"\n  description: \"Radios\"\n  children:\n    - name: \"ambient electronic\"\n      description: \"Radio from a random song in ambient electronic\"\n      action: \"radio-random:ambient\"\n    - name: \"from this song\"\n      description: \"Radio from the song playing now\"\n      action: \"radio-current\"\n- name: \"search\"\n  description: \"Search Spotify\"\n  action: \"search\"\n- name: \"playlists\"\n  description: \"Your playlists\"\n  children:\n    - name: \"liked\"\n      action: \"playlist:liked\"\n    - name: \"focus\"\n      description: \"Deep focus\"\n      action: \"playlist:focus\"\n    - name: \"more\"\n      children:\n        - name: \"rare\"\n          action: \"playlist:rare\"\n- name: \"docs\"\n  description: \"A folder with a link\"\n  url: \"https://example.com/docs\"\n  children:\n    - name: \"readme\"\n      url: \"https://example.com/readme\"\n",
+   "options": {
+    "title": "spt",
+    "width": 80,
+    "height": 20,
+    "frontend": "spt",
+    "version": "v0.25.1-126",
+    "commands": [
+     {
+      "name": "reload menu",
+      "description": "Read the menu file again",
+      "action": "reload-menu"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": "a",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "m",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "b",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "c9264a2d0446ebc3",
+    "6c9103c32ea871b1",
+    "0c3bbde74f5ce724",
+    "61c759395904154d",
+    "99997f5c8a030b5e"
+   ]
+  },
+  {
+   "name": "pick the first row at rest",
+   "menu": "\n- {name: \"reply\", description: \"r: reply\", action: \"reply\"}\n- {name: \"reply all\", description: \"R: reply to everyone\", action: \"reply-all\"}\n- {name: \"forward\", description: \"f: forward\", action: \"forward\"}\n- name: \"message\"\n  children:\n    - {name: \"reply\", description: \"reply from the message view\", action: \"message-reply\"}\n    - {name: \"archive\", action: \"archive\"}\n- name: \"whoami\"\n  children:\n    - {name: \"on\", action: \"whoami-on\"}\n    - {name: \"off\", action: \"whoami-off\"}\n- name: \"version\"\n  children:\n    - {name: \"on\", action: \"version-on\"}\n    - {name: \"off\", action: \"version-off\"}\n- {name: \"string lab\", description: \"program string-lab\", action: \"string-lab\"}\n",
+   "options": {
+    "title": "tuimail",
+    "width": 60,
+    "height": 14,
+    "frontend": "tuimail",
+    "version": "",
+    "commands": [
+     {
+      "name": "info",
+      "description": "where this build came from",
+      "action": "info"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "58470c217c7e602d",
+    "83aefa312d5e2812"
+   ]
+  },
+  {
+   "name": "folder by Enter, Space and Right",
+   "menu": "\n- name: \"radio\"\n  description: \"Radios\"\n  children:\n    - name: \"ambient electronic\"\n      description: \"Radio from a random song in ambient electronic\"\n      action: \"radio-random:ambient\"\n    - name: \"from this song\"\n      description: \"Radio from the song playing now\"\n      action: \"radio-current\"\n- name: \"search\"\n  description: \"Search Spotify\"\n  action: \"search\"\n- name: \"playlists\"\n  description: \"Your playlists\"\n  children:\n    - name: \"liked\"\n      action: \"playlist:liked\"\n    - name: \"focus\"\n      description: \"Deep focus\"\n      action: \"playlist:focus\"\n    - name: \"more\"\n      children:\n        - name: \"rare\"\n          action: \"playlist:rare\"\n- name: \"docs\"\n  description: \"A folder with a link\"\n  url: \"https://example.com/docs\"\n  children:\n    - name: \"readme\"\n      url: \"https://example.com/readme\"\n",
+   "options": {
+    "title": "spt",
+    "width": 80,
+    "height": 20,
+    "frontend": "spt",
+    "version": "v0.25.1-126",
+    "commands": [
+     {
+      "name": "reload menu",
+      "description": "Read the menu file again",
+      "action": "reload-menu"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": " ",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "backspace",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "right",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "right",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "c9264a2d0446ebc3",
+    "9ff6585a5914cc9a",
+    "fe773cda91fb4eb3",
+    "b5dd68c566e09925",
+    "e6387dede65c50a0",
+    "334f701469175528",
+    "cc92b997a8a166ab",
+    "a8f5f0f603531b92",
+    "a8f5f0f603531b92",
+    "69e95357f58d8172",
+    "594951404d9ea640"
+   ]
+  },
+  {
+   "name": "escape unwinds to cancel",
+   "menu": "\n- name: \"radio\"\n  description: \"Radios\"\n  children:\n    - name: \"ambient electronic\"\n      description: \"Radio from a random song in ambient electronic\"\n      action: \"radio-random:ambient\"\n    - name: \"from this song\"\n      description: \"Radio from the song playing now\"\n      action: \"radio-current\"\n- name: \"search\"\n  description: \"Search Spotify\"\n  action: \"search\"\n- name: \"playlists\"\n  description: \"Your playlists\"\n  children:\n    - name: \"liked\"\n      action: \"playlist:liked\"\n    - name: \"focus\"\n      description: \"Deep focus\"\n      action: \"playlist:focus\"\n    - name: \"more\"\n      children:\n        - name: \"rare\"\n          action: \"playlist:rare\"\n- name: \"docs\"\n  description: \"A folder with a link\"\n  url: \"https://example.com/docs\"\n  children:\n    - name: \"readme\"\n      url: \"https://example.com/readme\"\n",
+   "options": {
+    "title": "spt",
+    "width": 80,
+    "height": 20,
+    "frontend": "spt",
+    "version": "v0.25.1-126",
+    "commands": [
+     {
+      "name": "reload menu",
+      "description": "Read the menu file again",
+      "action": "reload-menu"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": "p",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "l",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "a",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "f",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "o",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "c9264a2d0446ebc3",
+    "79f181550b68dc62",
+    "da6b0a82d110bd8b",
+    "b4761e04a50c9430",
+    "d1f63f1dc32cfcfe",
+    "2365999cb126a898",
+    "3f774b58e7d63d9c",
+    "4a1338e5ac37cc45",
+    "6a4e94ad4371317f",
+    "309a1c03e4d3606b",
+    "b54fd23da77cb8b4",
+    "ae1917b5ab524c16"
+   ]
+  },
+  {
+   "name": "backspace through a search and out of folders",
+   "menu": "\n- name: \"radio\"\n  description: \"Radios\"\n  children:\n    - name: \"ambient electronic\"\n      description: \"Radio from a random song in ambient electronic\"\n      action: \"radio-random:ambient\"\n    - name: \"from this song\"\n      description: \"Radio from the song playing now\"\n      action: \"radio-current\"\n- name: \"search\"\n  description: \"Search Spotify\"\n  action: \"search\"\n- name: \"playlists\"\n  description: \"Your playlists\"\n  children:\n    - name: \"liked\"\n      action: \"playlist:liked\"\n    - name: \"focus\"\n      description: \"Deep focus\"\n      action: \"playlist:focus\"\n    - name: \"more\"\n      children:\n        - name: \"rare\"\n          action: \"playlist:rare\"\n- name: \"docs\"\n  description: \"A folder with a link\"\n  url: \"https://example.com/docs\"\n  children:\n    - name: \"readme\"\n      url: \"https://example.com/readme\"\n",
+   "options": {
+    "title": "spt",
+    "width": 80,
+    "height": 20,
+    "frontend": "spt",
+    "version": "v0.25.1-126",
+    "commands": [
+     {
+      "name": "reload menu",
+      "description": "Read the menu file again",
+      "action": "reload-menu"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": "m",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "o",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "r",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "backspace",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "backspace",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "backspace",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "r",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "a",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "backspace",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "backspace",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "backspace",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "c9264a2d0446ebc3",
+    "40d75a779b0fab47",
+    "9d569a2904b8e1d4",
+    "dc6dbd64e6dda6ef",
+    "59270c38b913d128",
+    "ac5cbf0c55de8ba7",
+    "59270c38b913d128",
+    "dc6dbd64e6dda6ef",
+    "9d569a2904b8e1d4",
+    "dc6dbd64e6dda6ef",
+    "e3d2c790d34b6ab2",
+    "dc6dbd64e6dda6ef",
+    "9d569a2904b8e1d4",
+    "40d75a779b0fab47"
+   ]
+  },
+  {
+   "name": "arrows make the search follow the cursor",
+   "menu": "\n- {name: \"reply\", description: \"r: reply\", action: \"reply\"}\n- {name: \"reply all\", description: \"R: reply to everyone\", action: \"reply-all\"}\n- {name: \"forward\", description: \"f: forward\", action: \"forward\"}\n- name: \"message\"\n  children:\n    - {name: \"reply\", description: \"reply from the message view\", action: \"message-reply\"}\n    - {name: \"archive\", action: \"archive\"}\n- name: \"whoami\"\n  children:\n    - {name: \"on\", action: \"whoami-on\"}\n    - {name: \"off\", action: \"whoami-off\"}\n- name: \"version\"\n  children:\n    - {name: \"on\", action: \"version-on\"}\n    - {name: \"off\", action: \"version-off\"}\n- {name: \"string lab\", description: \"program string-lab\", action: \"string-lab\"}\n",
+   "options": {
+    "title": "tuimail",
+    "width": 60,
+    "height": 14,
+    "frontend": "tuimail",
+    "version": "",
+    "commands": [
+     {
+      "name": "info",
+      "description": "where this build came from",
+      "action": "info"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": "r",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "up",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "up",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "up",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "backspace",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "58470c217c7e602d",
+    "2ea00ad8d0ba236e",
+    "c92f9fef62bdc19a",
+    "3d44b165ebb8f120",
+    "15e17b20bce6730f",
+    "3d44b165ebb8f120",
+    "736540a4803b0fc6",
+    "89a6d72a1beb2de0",
+    "f47537d92c45eabd"
+   ]
+  },
+  {
+   "name": "normal mode and h j k l",
+   "menu": "\n- name: \"radio\"\n  description: \"Radios\"\n  children:\n    - name: \"ambient electronic\"\n      description: \"Radio from a random song in ambient electronic\"\n      action: \"radio-random:ambient\"\n    - name: \"from this song\"\n      description: \"Radio from the song playing now\"\n      action: \"radio-current\"\n- name: \"search\"\n  description: \"Search Spotify\"\n  action: \"search\"\n- name: \"playlists\"\n  description: \"Your playlists\"\n  children:\n    - name: \"liked\"\n      action: \"playlist:liked\"\n    - name: \"focus\"\n      description: \"Deep focus\"\n      action: \"playlist:focus\"\n    - name: \"more\"\n      children:\n        - name: \"rare\"\n          action: \"playlist:rare\"\n- name: \"docs\"\n  description: \"A folder with a link\"\n  url: \"https://example.com/docs\"\n  children:\n    - name: \"readme\"\n      url: \"https://example.com/readme\"\n",
+   "options": {
+    "title": "spt",
+    "width": 80,
+    "height": 20,
+    "frontend": "spt",
+    "version": "v0.25.1-126",
+    "commands": [
+     {
+      "name": "reload menu",
+      "description": "Read the menu file again",
+      "action": "reload-menu"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": "`",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "j",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "j",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "l",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "k",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "h",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "q",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "backspace",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "f",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "o",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "j",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "j",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "k",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "h",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "c9264a2d0446ebc3",
+    "4b8a17adb53c9ff1",
+    "32b74ff0f6d20b00",
+    "d107122025e3c86d",
+    "334f701469175528",
+    "e988bbcbb63414a9",
+    "2534124269f93a47",
+    "2534124269f93a47",
+    "f1aa62226f5afd8d",
+    "241b8c8ed837a46a",
+    "3ea59193b1e259b1",
+    "3aaf8ed90088fdb4",
+    "f24e734aece54600",
+    "2534124269f93a47",
+    "f24e734aece54600",
+    "eacccb7f82579963",
+    "f24e734aece54600"
+   ]
+  },
+  {
+   "name": "tab completes then steps",
+   "menu": "\n- {name: \"reply\", description: \"r: reply\", action: \"reply\"}\n- {name: \"reply all\", description: \"R: reply to everyone\", action: \"reply-all\"}\n- {name: \"forward\", description: \"f: forward\", action: \"forward\"}\n- name: \"message\"\n  children:\n    - {name: \"reply\", description: \"reply from the message view\", action: \"message-reply\"}\n    - {name: \"archive\", action: \"archive\"}\n- name: \"whoami\"\n  children:\n    - {name: \"on\", action: \"whoami-on\"}\n    - {name: \"off\", action: \"whoami-off\"}\n- name: \"version\"\n  children:\n    - {name: \"on\", action: \"version-on\"}\n    - {name: \"off\", action: \"version-off\"}\n- {name: \"string lab\", description: \"program string-lab\", action: \"string-lab\"}\n",
+   "options": {
+    "title": "tuimail",
+    "width": 60,
+    "height": 14,
+    "frontend": "tuimail",
+    "version": "",
+    "commands": [
+     {
+      "name": "info",
+      "description": "where this build came from",
+      "action": "info"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": "r",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "p",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "tab",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "tab",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "tab",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "backtab",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "backtab",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "backtab",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "x",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "backtab",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "58470c217c7e602d",
+    "2ea00ad8d0ba236e",
+    "c92f9fef62bdc19a",
+    "a41bc6c69f830c6f",
+    "9d254085f590296d",
+    "2702f4a0d903c3cf",
+    "e233016da3a4233c",
+    "2702f4a0d903c3cf",
+    "9d254085f590296d",
+    "e233016da3a4233c",
+    "8e649e8b3c6f67d1",
+    "8e649e8b3c6f67d1"
+   ]
+  },
+  {
+   "name": "shift+enter picks a folder itself",
+   "menu": "\n- name: \"radio\"\n  description: \"Radios\"\n  children:\n    - name: \"ambient electronic\"\n      description: \"Radio from a random song in ambient electronic\"\n      action: \"radio-random:ambient\"\n    - name: \"from this song\"\n      description: \"Radio from the song playing now\"\n      action: \"radio-current\"\n- name: \"search\"\n  description: \"Search Spotify\"\n  action: \"search\"\n- name: \"playlists\"\n  description: \"Your playlists\"\n  children:\n    - name: \"liked\"\n      action: \"playlist:liked\"\n    - name: \"focus\"\n      description: \"Deep focus\"\n      action: \"playlist:focus\"\n    - name: \"more\"\n      children:\n        - name: \"rare\"\n          action: \"playlist:rare\"\n- name: \"docs\"\n  description: \"A folder with a link\"\n  url: \"https://example.com/docs\"\n  children:\n    - name: \"readme\"\n      url: \"https://example.com/readme\"\n",
+   "options": {
+    "title": "spt",
+    "width": 80,
+    "height": 20,
+    "frontend": "spt",
+    "version": "v0.25.1-126",
+    "commands": [
+     {
+      "name": "reload menu",
+      "description": "Read the menu file again",
+      "action": "reload-menu"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": "r",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "a",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "d",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "i",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "o",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": true
+     }
+    }
+   ],
+   "want": [
+    "c9264a2d0446ebc3",
+    "3c079f328fde4701",
+    "b71d273c2cab3448",
+    "c376b43ff22f09f9",
+    "e8a11d568870a564",
+    "a6bb951f6bf08256",
+    "e6bccde15aa39463"
+   ]
+  },
+  {
+   "name": "shift+enter with no cursor",
+   "menu": "\n- name: \"radio\"\n  description: \"Radios\"\n  children:\n    - name: \"ambient electronic\"\n      description: \"Radio from a random song in ambient electronic\"\n      action: \"radio-random:ambient\"\n    - name: \"from this song\"\n      description: \"Radio from the song playing now\"\n      action: \"radio-current\"\n- name: \"search\"\n  description: \"Search Spotify\"\n  action: \"search\"\n- name: \"playlists\"\n  description: \"Your playlists\"\n  children:\n    - name: \"liked\"\n      action: \"playlist:liked\"\n    - name: \"focus\"\n      description: \"Deep focus\"\n      action: \"playlist:focus\"\n    - name: \"more\"\n      children:\n        - name: \"rare\"\n          action: \"playlist:rare\"\n- name: \"docs\"\n  description: \"A folder with a link\"\n  url: \"https://example.com/docs\"\n  children:\n    - name: \"readme\"\n      url: \"https://example.com/readme\"\n",
+   "options": {
+    "title": "spt",
+    "width": 80,
+    "height": 20,
+    "frontend": "spt",
+    "version": "v0.25.1-126",
+    "commands": [
+     {
+      "name": "reload menu",
+      "description": "Read the menu file again",
+      "action": "reload-menu"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": "z",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "z",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "z",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": true
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "c9264a2d0446ebc3",
+    "7482fc49aac8ddbc",
+    "82512d2882b7320d",
+    "7bef268dbe06ba36",
+    "7bef268dbe06ba36",
+    "7bef268dbe06ba36"
+   ]
+  },
+  {
+   "name": "ancestors tell same names apart",
+   "menu": "\n- {name: \"reply\", description: \"r: reply\", action: \"reply\"}\n- {name: \"reply all\", description: \"R: reply to everyone\", action: \"reply-all\"}\n- {name: \"forward\", description: \"f: forward\", action: \"forward\"}\n- name: \"message\"\n  children:\n    - {name: \"reply\", description: \"reply from the message view\", action: \"message-reply\"}\n    - {name: \"archive\", action: \"archive\"}\n- name: \"whoami\"\n  children:\n    - {name: \"on\", action: \"whoami-on\"}\n    - {name: \"off\", action: \"whoami-off\"}\n- name: \"version\"\n  children:\n    - {name: \"on\", action: \"version-on\"}\n    - {name: \"off\", action: \"version-off\"}\n- {name: \"string lab\", description: \"program string-lab\", action: \"string-lab\"}\n",
+   "options": {
+    "title": "tuimail",
+    "width": 60,
+    "height": 14,
+    "frontend": "tuimail",
+    "version": "",
+    "commands": [
+     {
+      "name": "info",
+      "description": "where this build came from",
+      "action": "info"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": "w",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "h",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "o",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "a",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "m",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "i",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": " ",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "o",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "n",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "58470c217c7e602d",
+    "d512bbd8a4a864bf",
+    "9799ad185c785167",
+    "7f679079004260a9",
+    "e047ff98c6b8e76c",
+    "c31daaa976764ad5",
+    "7bd462abef0e7904",
+    "92044f6de979c21f",
+    "bff40f66b121b57a",
+    "7105103306444e99",
+    "88c1461c58ecd7aa"
+   ]
+  },
+  {
+   "name": "a hyphen matches a space",
+   "menu": "\n- {name: \"reply\", description: \"r: reply\", action: \"reply\"}\n- {name: \"reply all\", description: \"R: reply to everyone\", action: \"reply-all\"}\n- {name: \"forward\", description: \"f: forward\", action: \"forward\"}\n- name: \"message\"\n  children:\n    - {name: \"reply\", description: \"reply from the message view\", action: \"message-reply\"}\n    - {name: \"archive\", action: \"archive\"}\n- name: \"whoami\"\n  children:\n    - {name: \"on\", action: \"whoami-on\"}\n    - {name: \"off\", action: \"whoami-off\"}\n- name: \"version\"\n  children:\n    - {name: \"on\", action: \"version-on\"}\n    - {name: \"off\", action: \"version-off\"}\n- {name: \"string lab\", description: \"program string-lab\", action: \"string-lab\"}\n",
+   "options": {
+    "title": "tuimail",
+    "width": 60,
+    "height": 14,
+    "frontend": "tuimail",
+    "version": "",
+    "commands": [
+     {
+      "name": "info",
+      "description": "where this build came from",
+      "action": "info"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": "s",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "t",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "r",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "i",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "n",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "g",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "-",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "l",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "a",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "b",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "58470c217c7e602d",
+    "5bbfefb096a318d3",
+    "e4080b4021d27e5c",
+    "ff9a595255e53723",
+    "3c45fa020a9d3d23",
+    "c13ee4b2d3c46356",
+    "77f3026c41537dae",
+    "66891cc4f2746b62",
+    "26c7dba7ebd0f78d",
+    "6d550b19736d4e4a",
+    "34b5b862d4857373",
+    "f5bfc16ee426aba3"
+   ]
+  },
+  {
+   "name": "description matches rank below names",
+   "menu": "\n- {name: \"reply\", description: \"r: reply\", action: \"reply\"}\n- {name: \"reply all\", description: \"R: reply to everyone\", action: \"reply-all\"}\n- {name: \"forward\", description: \"f: forward\", action: \"forward\"}\n- name: \"message\"\n  children:\n    - {name: \"reply\", description: \"reply from the message view\", action: \"message-reply\"}\n    - {name: \"archive\", action: \"archive\"}\n- name: \"whoami\"\n  children:\n    - {name: \"on\", action: \"whoami-on\"}\n    - {name: \"off\", action: \"whoami-off\"}\n- name: \"version\"\n  children:\n    - {name: \"on\", action: \"version-on\"}\n    - {name: \"off\", action: \"version-off\"}\n- {name: \"string lab\", description: \"program string-lab\", action: \"string-lab\"}\n",
+   "options": {
+    "title": "tuimail",
+    "width": 60,
+    "height": 14,
+    "frontend": "tuimail",
+    "version": "",
+    "commands": [
+     {
+      "name": "info",
+      "description": "where this build came from",
+      "action": "info"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "v",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "r",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "y",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "o",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "n",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "58470c217c7e602d",
+    "1431a173924edabf",
+    "4171234f94b41c48",
+    "53928be21cb0cfdd",
+    "dcd8f8d2943ec856",
+    "b91f80e6406a1bdc",
+    "bdf5dc3b81002740",
+    "b369083da5355b15",
+    "e907d3a129f71d45",
+    "c24d1c6abc1fb680"
+   ]
+  },
+  {
+   "name": "a folder with a link",
+   "menu": "\n- name: \"radio\"\n  description: \"Radios\"\n  children:\n    - name: \"ambient electronic\"\n      description: \"Radio from a random song in ambient electronic\"\n      action: \"radio-random:ambient\"\n    - name: \"from this song\"\n      description: \"Radio from the song playing now\"\n      action: \"radio-current\"\n- name: \"search\"\n  description: \"Search Spotify\"\n  action: \"search\"\n- name: \"playlists\"\n  description: \"Your playlists\"\n  children:\n    - name: \"liked\"\n      action: \"playlist:liked\"\n    - name: \"focus\"\n      description: \"Deep focus\"\n      action: \"playlist:focus\"\n    - name: \"more\"\n      children:\n        - name: \"rare\"\n          action: \"playlist:rare\"\n- name: \"docs\"\n  description: \"A folder with a link\"\n  url: \"https://example.com/docs\"\n  children:\n    - name: \"readme\"\n      url: \"https://example.com/readme\"\n",
+   "options": {
+    "title": "spt",
+    "width": 80,
+    "height": 20,
+    "frontend": "spt",
+    "version": "v0.25.1-126",
+    "commands": [
+     {
+      "name": "reload menu",
+      "description": "Read the menu file again",
+      "action": "reload-menu"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": "d",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "o",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "c",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "s",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "up",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "d",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "o",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "c",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "s",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "c9264a2d0446ebc3",
+    "02b4cb9aef4bd6d8",
+    "2528511d6dad4ebc",
+    "9d1fef4e54df5a4f",
+    "d124efe104d25816",
+    "cc80022af4a4134c",
+    "8309e1cb96b6e25b",
+    "3c898dc9313c05fa",
+    "8309e1cb96b6e25b",
+    "8309e1cb96b6e25b",
+    "8309e1cb96b6e25b",
+    "8309e1cb96b6e25b",
+    "3c898dc9313c05fa"
+   ]
+  },
+  {
+   "name": "host command from the palette",
+   "menu": "\n- name: \"radio\"\n  description: \"Radios\"\n  children:\n    - name: \"ambient electronic\"\n      description: \"Radio from a random song in ambient electronic\"\n      action: \"radio-random:ambient\"\n    - name: \"from this song\"\n      description: \"Radio from the song playing now\"\n      action: \"radio-current\"\n- name: \"search\"\n  description: \"Search Spotify\"\n  action: \"search\"\n- name: \"playlists\"\n  description: \"Your playlists\"\n  children:\n    - name: \"liked\"\n      action: \"playlist:liked\"\n    - name: \"focus\"\n      description: \"Deep focus\"\n      action: \"playlist:focus\"\n    - name: \"more\"\n      children:\n        - name: \"rare\"\n          action: \"playlist:rare\"\n- name: \"docs\"\n  description: \"A folder with a link\"\n  url: \"https://example.com/docs\"\n  children:\n    - name: \"readme\"\n      url: \"https://example.com/readme\"\n",
+   "options": {
+    "title": "spt",
+    "width": 80,
+    "height": 20,
+    "frontend": "spt",
+    "version": "v0.25.1-126",
+    "commands": [
+     {
+      "name": "reload menu",
+      "description": "Read the menu file again",
+      "action": "reload-menu"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": "r",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "l",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "o",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "a",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "d",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": " ",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "m",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "n",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "u",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "c9264a2d0446ebc3",
+    "3c079f328fde4701",
+    "5af1f9d41c9587fb",
+    "e742bd6e3da3057e",
+    "112cbc5cd42af071",
+    "fa8e1b61ddecc25d",
+    "4545610d5acadda2",
+    "e838111ab8bf7968",
+    "caa21a59df978406",
+    "95bbc1117bd2f2f7",
+    "5e6ddaca5c6afb6d",
+    "2369f8848c03425c",
+    "95bae520fb276e09"
+   ]
+  },
+  {
+   "name": "palette folders",
+   "menu": "\n- {name: \"reply\", description: \"r: reply\", action: \"reply\"}\n- {name: \"reply all\", description: \"R: reply to everyone\", action: \"reply-all\"}\n- {name: \"forward\", description: \"f: forward\", action: \"forward\"}\n- name: \"message\"\n  children:\n    - {name: \"reply\", description: \"reply from the message view\", action: \"message-reply\"}\n    - {name: \"archive\", action: \"archive\"}\n- name: \"whoami\"\n  children:\n    - {name: \"on\", action: \"whoami-on\"}\n    - {name: \"off\", action: \"whoami-off\"}\n- name: \"version\"\n  children:\n    - {name: \"on\", action: \"version-on\"}\n    - {name: \"off\", action: \"version-off\"}\n- {name: \"string lab\", description: \"program string-lab\", action: \"string-lab\"}\n",
+   "options": {
+    "title": "tuimail",
+    "width": 60,
+    "height": 14,
+    "frontend": "tuimail",
+    "version": "",
+    "commands": [
+     {
+      "name": "info",
+      "description": "where this build came from",
+      "action": "info"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": ":",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "58470c217c7e602d",
+    "ae2e831ce2342acc",
+    "8bf5ab1e63908c50",
+    "86d7aaae0a3499db",
+    "3aa966ae4549ca5e",
+    "68c2fbff81e4bd41",
+    "7d1286651e559898",
+    "c5ae15a7c3a13a7c",
+    "c5ae15a7c3a13a7c",
+    "8458b3eb442280bf",
+    "634cce90bfa95586",
+    "0369d26b8803ffe4"
+   ]
+  },
+  {
+   "name": "palette version row",
+   "menu": "\n- {name: \"reply\", description: \"r: reply\", action: \"reply\"}\n- {name: \"reply all\", description: \"R: reply to everyone\", action: \"reply-all\"}\n- {name: \"forward\", description: \"f: forward\", action: \"forward\"}\n- name: \"message\"\n  children:\n    - {name: \"reply\", description: \"reply from the message view\", action: \"message-reply\"}\n    - {name: \"archive\", action: \"archive\"}\n- name: \"whoami\"\n  children:\n    - {name: \"on\", action: \"whoami-on\"}\n    - {name: \"off\", action: \"whoami-off\"}\n- name: \"version\"\n  children:\n    - {name: \"on\", action: \"version-on\"}\n    - {name: \"off\", action: \"version-off\"}\n- {name: \"string lab\", description: \"program string-lab\", action: \"string-lab\"}\n",
+   "options": {
+    "title": "tuimail",
+    "width": 60,
+    "height": 14,
+    "frontend": "tuimail",
+    "version": "",
+    "commands": [
+     {
+      "name": "info",
+      "description": "where this build came from",
+      "action": "info"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": "v",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "r",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "s",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "i",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "o",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "n",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "58470c217c7e602d",
+    "0f34e0c017e57de8",
+    "820a177e0953804e",
+    "4870bb71b1ce8144",
+    "2911568f474c39c5",
+    "04cb02aeef297680",
+    "a4c2cdc314c2546e",
+    "0d1cdd2072e5770b",
+    "2ef5524bc72e65bc",
+    "89a6d72a1beb2de0",
+    "736540a4803b0fc6",
+    "3d44b165ebb8f120",
+    "731be93f3a26eb0e"
+   ]
+  },
+  {
+   "name": "tag mode from the palette",
+   "menu": "\n- {name: \"switch-client\", tags: [session, client], action: \"switch-client\"}\n- {name: \"new-session\", tags: [session, new], action: \"new-session\"}\n- {name: \"kill-session\", tags: [session, kill], action: \"kill-session\"}\n- {name: \"split-window\", tags: [window, pane, split], action: \"split-window\"}\n- {name: \"Rename window\", tags: [window, rename], action: \"rename-window\"}\n- name: \"repos\"\n  tags: [repo]\n  children:\n    - {name: \"fzt\", tags: [repo, go], action: \"repo:fzt\"}\n    - {name: \"tuimail\", tags: [repo, rust, mail], action: \"repo:tuimail\"}\n",
+   "options": {
+    "title": "tuimail",
+    "width": 60,
+    "height": 14,
+    "frontend": "tuimail",
+    "version": "",
+    "commands": [
+     {
+      "name": "info",
+      "description": "where this build came from",
+      "action": "info"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": ":",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "t",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "a",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "g",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "s",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "s",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "s",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "tab",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "n",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "tab",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "25026b0f682290b4",
+    "dae1ef75cd5427bf",
+    "1068482942a83f2d",
+    "270e5bc48d752ec1",
+    "0d6ab69fefa611be",
+    "1ebb2c6a81766a0e",
+    "1ebb2c6a81766a0e",
+    "0165b4cb211102ac",
+    "9c9571087a035aa2",
+    "e8c6d2a0c760ccf2",
+    "e8c6d2a0c760ccf2",
+    "2bea6f9d08d6dd1f",
+    "2bea6f9d08d6dd1f",
+    "2bea6f9d08d6dd1f"
+   ]
+  },
+  {
+   "name": "tag search narrows and resolves",
+   "menu": "\n- {name: \"switch-client\", tags: [session, client], action: \"switch-client\"}\n- {name: \"new-session\", tags: [session, new], action: \"new-session\"}\n- {name: \"kill-session\", tags: [session, kill], action: \"kill-session\"}\n- {name: \"split-window\", tags: [window, pane, split], action: \"split-window\"}\n- {name: \"Rename window\", tags: [window, rename], action: \"rename-window\"}\n- name: \"repos\"\n  tags: [repo]\n  children:\n    - {name: \"fzt\", tags: [repo, go], action: \"repo:fzt\"}\n    - {name: \"tuimail\", tags: [repo, rust, mail], action: \"repo:tuimail\"}\n",
+   "options": {
+    "title": "tuimail",
+    "width": 60,
+    "height": 14,
+    "frontend": "tuimail",
+    "version": "",
+    "commands": [
+     {
+      "name": "info",
+      "description": "where this build came from",
+      "action": "info"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": ":",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "t",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "a",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "g",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "s",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "w",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "i",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "n",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": " ",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "r",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "backspace",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "backspace",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "backspace",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "z",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "z",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "r",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "p",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "o",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": " ",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "r",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "u",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "s",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "t",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "25026b0f682290b4",
+    "dae1ef75cd5427bf",
+    "1068482942a83f2d",
+    "270e5bc48d752ec1",
+    "0d6ab69fefa611be",
+    "1ebb2c6a81766a0e",
+    "1ebb2c6a81766a0e",
+    "73dd9db2bcec3bc1",
+    "680ab4524dd6a887",
+    "b5b8d839eea39cd8",
+    "347cde730d81be1e",
+    "78c401d16b91fd33",
+    "d898d17f6d123fee",
+    "78c401d16b91fd33",
+    "347cde730d81be1e",
+    "b5b8d839eea39cd8",
+    "25ce2f4223c0694d",
+    "69323141eaaa4824",
+    "d6873b49d21485bb",
+    "10f9b7e2d04b4a61",
+    "10f9b7e2d04b4a61",
+    "10f9b7e2d04b4a61",
+    "10f9b7e2d04b4a61",
+    "10f9b7e2d04b4a61",
+    "10f9b7e2d04b4a61",
+    "10f9b7e2d04b4a61",
+    "10f9b7e2d04b4a61",
+    "10f9b7e2d04b4a61",
+    "10f9b7e2d04b4a61",
+    "3a3f7adf8afe37db"
+   ]
+  },
+  {
+   "name": "tag mode off again",
+   "menu": "\n- {name: \"switch-client\", tags: [session, client], action: \"switch-client\"}\n- {name: \"new-session\", tags: [session, new], action: \"new-session\"}\n- {name: \"kill-session\", tags: [session, kill], action: \"kill-session\"}\n- {name: \"split-window\", tags: [window, pane, split], action: \"split-window\"}\n- {name: \"Rename window\", tags: [window, rename], action: \"rename-window\"}\n- name: \"repos\"\n  tags: [repo]\n  children:\n    - {name: \"fzt\", tags: [repo, go], action: \"repo:fzt\"}\n    - {name: \"tuimail\", tags: [repo, rust, mail], action: \"repo:tuimail\"}\n",
+   "options": {
+    "title": "tuimail",
+    "width": 60,
+    "height": 14,
+    "frontend": "tuimail",
+    "version": "",
+    "commands": [
+     {
+      "name": "info",
+      "description": "where this build came from",
+      "action": "info"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": ":",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "t",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "a",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "g",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "s",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": ":",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "t",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "a",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "g",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "s",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "s",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "s",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "25026b0f682290b4",
+    "dae1ef75cd5427bf",
+    "1068482942a83f2d",
+    "270e5bc48d752ec1",
+    "0d6ab69fefa611be",
+    "1ebb2c6a81766a0e",
+    "1ebb2c6a81766a0e",
+    "e795ad365a891a1c",
+    "87c9dd5fcb4d2a5a",
+    "ccf25a43d42e07d3",
+    "293726fd11d829fb",
+    "28fcea77f9057b57",
+    "28fcea77f9057b57",
+    "02206e87881ba451",
+    "d385dd863b48c407",
+    "ff431636ca53da62"
+   ]
+  },
+  {
+   "name": "checklist ticks and picks",
+   "menu": "\n- name: \"senders\"\n  checklist: true\n  children:\n    - {name: \"news@example.com\", action: \"news\"}\n    - {name: \"deals@example.com\", action: \"deals\", ticked: true}\n    - {name: \"alerts@example.com\", action: \"alerts\"}\n- {name: \"unsubscribe\", description: \"from the ticked senders\", action: \"unsubscribe\"}\n- {name: \"not now\", action: \"not-now\"}\n",
+   "options": {
+    "title": "fzt",
+    "width": 50,
+    "height": 12,
+    "frontend": "",
+    "version": "",
+    "commands": null
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "u",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "n",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "s",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "u",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "b",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "f31ab082308df31f",
+    "d31a78799c689b18",
+    "ab81ff17923ee646",
+    "8bc959bcfd694ac0",
+    "fdbf0b8b64682642",
+    "19eaba5e9a2477d0",
+    "317e37eca0fc9e8f",
+    "b23842b4ec14f453",
+    "d64a971371129daf",
+    "1ae8222876ab5d3e",
+    "1ae8222876ab5d3e"
+   ]
+  },
+  {
+   "name": "checklist while searching",
+   "menu": "\n- name: \"senders\"\n  checklist: true\n  children:\n    - {name: \"news@example.com\", action: \"news\"}\n    - {name: \"deals@example.com\", action: \"deals\", ticked: true}\n    - {name: \"alerts@example.com\", action: \"alerts\"}\n- {name: \"unsubscribe\", description: \"from the ticked senders\", action: \"unsubscribe\"}\n- {name: \"not now\", action: \"not-now\"}\n",
+   "options": {
+    "title": "fzt",
+    "width": 50,
+    "height": 12,
+    "frontend": "",
+    "version": "",
+    "commands": null
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "x",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "a",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "m",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "p",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "l",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "n",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "o",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "t",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": " ",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "n",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "o",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "w",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "f31ab082308df31f",
+    "e9ff0356a375eb4e",
+    "19082ea0480c43bc",
+    "00f391081e8a3b71",
+    "42fbae72c816180e",
+    "008b107011c26d25",
+    "9296a5fee6e3238d",
+    "bd4982d251cb401a",
+    "1142cb8e03ea8ff0",
+    "a0d029111484e327",
+    "c3a20d5828da0ce1",
+    "47381025252ed248",
+    "2bda0302fe020ff4",
+    "2bda0302fe020ff4",
+    "2bda0302fe020ff4",
+    "2bda0302fe020ff4",
+    "b6cb5349c3caa048",
+    "b6cb5349c3caa048",
+    "b6cb5349c3caa048",
+    "b6cb5349c3caa048",
+    "889fd9c8d44d3843"
+   ]
+  },
+  {
+   "name": "prompt takes free text",
+   "menu": "\n- name: \"radio\"\n  description: \"Radios\"\n  children:\n    - name: \"ambient electronic\"\n      description: \"Radio from a random song in ambient electronic\"\n      action: \"radio-random:ambient\"\n    - name: \"from this song\"\n      description: \"Radio from the song playing now\"\n      action: \"radio-current\"\n- name: \"search\"\n  description: \"Search Spotify\"\n  action: \"search\"\n- name: \"playlists\"\n  description: \"Your playlists\"\n  children:\n    - name: \"liked\"\n      action: \"playlist:liked\"\n    - name: \"focus\"\n      description: \"Deep focus\"\n      action: \"playlist:focus\"\n    - name: \"more\"\n      children:\n        - name: \"rare\"\n          action: \"playlist:rare\"\n- name: \"docs\"\n  description: \"A folder with a link\"\n  url: \"https://example.com/docs\"\n  children:\n    - name: \"readme\"\n      url: \"https://example.com/readme\"\n",
+   "options": {
+    "title": "spt",
+    "width": 80,
+    "height": 20,
+    "frontend": "spt",
+    "version": "v0.25.1-126",
+    "commands": [
+     {
+      "name": "reload menu",
+      "description": "Read the menu file again",
+      "action": "reload-menu"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": "s",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "a",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "r",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "c",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "h",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "prompt": {
+      "mode": "search",
+      "action": "spotify-search",
+      "icon": "♪",
+      "placeholder": "search Spotify…"
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "b",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "o",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "a",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "r",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "d",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "s",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": " ",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "o",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "f",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": " ",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "c",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "a",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "n",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "a",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "d",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "a",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "left",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "left",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "delete",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "backspace",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "home",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "right",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "end",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "/",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "x",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "c9264a2d0446ebc3",
+    "421f93f5c48d1530",
+    "1e85bcf2f9835433",
+    "1dc08da8a036fb50",
+    "08d35fec0c69d88d",
+    "2954e377734fbbc7",
+    "c794b37baa665166",
+    "2912e40a0fbee68e",
+    "3a06309de09359c1",
+    "773d647200373d1a",
+    "2d2eb7a4341e9686",
+    "37ff815c0431d07f",
+    "ad52c3858dca71dc",
+    "9169efae2b3cadb2",
+    "b6b0e4f95ab55599",
+    "e58fa855a7a17329",
+    "589c6e53d6fbf788",
+    "a83e2c7d36c8357b",
+    "bba31cc63e77e322",
+    "9d53ef70ef99763c",
+    "723a625aad35508f",
+    "bc3552fee9f72be9",
+    "486d50df49732d1d",
+    "6469272fd3a74b01",
+    "7289851908d213ca",
+    "54b1959862916ae9",
+    "802b31d26af319eb",
+    "5a2294de74dfb6e2",
+    "2ef7c561efd33d47",
+    "e036665b99b1b84e",
+    "5efb2c4672f6c540",
+    "486d50df49732d1d",
+    "2d4c93a5674a7428",
+    "bfd126c2d3223366",
+    "0caa8697b59b183f"
+   ]
+  },
+  {
+   "name": "prompt with nothing typed",
+   "menu": "\n- name: \"radio\"\n  description: \"Radios\"\n  children:\n    - name: \"ambient electronic\"\n      description: \"Radio from a random song in ambient electronic\"\n      action: \"radio-random:ambient\"\n    - name: \"from this song\"\n      description: \"Radio from the song playing now\"\n      action: \"radio-current\"\n- name: \"search\"\n  description: \"Search Spotify\"\n  action: \"search\"\n- name: \"playlists\"\n  description: \"Your playlists\"\n  children:\n    - name: \"liked\"\n      action: \"playlist:liked\"\n    - name: \"focus\"\n      description: \"Deep focus\"\n      action: \"playlist:focus\"\n    - name: \"more\"\n      children:\n        - name: \"rare\"\n          action: \"playlist:rare\"\n- name: \"docs\"\n  description: \"A folder with a link\"\n  url: \"https://example.com/docs\"\n  children:\n    - name: \"readme\"\n      url: \"https://example.com/readme\"\n",
+   "options": {
+    "title": "spt",
+    "width": 80,
+    "height": 20,
+    "frontend": "spt",
+    "version": "v0.25.1-126",
+    "commands": [
+     {
+      "name": "reload menu",
+      "description": "Read the menu file again",
+      "action": "reload-menu"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "prompt": {
+      "mode": "search",
+      "action": "go",
+      "icon": "",
+      "placeholder": ""
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": " ",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": " ",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "prompt": {
+      "mode": "x",
+      "action": "",
+      "icon": "",
+      "placeholder": ""
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "c9264a2d0446ebc3",
+    "704a2c53d8443b6d",
+    "253d4b67a850b5ea",
+    "b743db543be17379",
+    "c9264a2d0446ebc3",
+    "9645192488e54ffd",
+    "c9264a2d0446ebc3"
+   ]
+  },
+  {
+   "name": "the / pop-up at rest",
+   "menu": "\n- name: \"radio\"\n  description: \"Radios\"\n  children:\n    - name: \"ambient electronic\"\n      description: \"Radio from a random song in ambient electronic\"\n      action: \"radio-random:ambient\"\n    - name: \"from this song\"\n      description: \"Radio from the song playing now\"\n      action: \"radio-current\"\n- name: \"search\"\n  description: \"Search Spotify\"\n  action: \"search\"\n- name: \"playlists\"\n  description: \"Your playlists\"\n  children:\n    - name: \"liked\"\n      action: \"playlist:liked\"\n    - name: \"focus\"\n      description: \"Deep focus\"\n      action: \"playlist:focus\"\n    - name: \"more\"\n      children:\n        - name: \"rare\"\n          action: \"playlist:rare\"\n- name: \"docs\"\n  description: \"A folder with a link\"\n  url: \"https://example.com/docs\"\n  children:\n    - name: \"readme\"\n      url: \"https://example.com/readme\"\n",
+   "options": {
+    "title": "spt",
+    "width": 80,
+    "height": 20,
+    "frontend": "spt",
+    "version": "v0.25.1-126",
+    "commands": [
+     {
+      "name": "reload menu",
+      "description": "Read the menu file again",
+      "action": "reload-menu"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": "/",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "up",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "/",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "c9264a2d0446ebc3",
+    "6328f5c363ca2158",
+    "f090743949ae72ad",
+    "2d0902a327538bf6",
+    "f090743949ae72ad",
+    "c9264a2d0446ebc3"
+   ]
+  },
+  {
+   "name": "the / pop-up runs a row",
+   "menu": "\n- name: \"radio\"\n  description: \"Radios\"\n  children:\n    - name: \"ambient electronic\"\n      description: \"Radio from a random song in ambient electronic\"\n      action: \"radio-random:ambient\"\n    - name: \"from this song\"\n      description: \"Radio from the song playing now\"\n      action: \"radio-current\"\n- name: \"search\"\n  description: \"Search Spotify\"\n  action: \"search\"\n- name: \"playlists\"\n  description: \"Your playlists\"\n  children:\n    - name: \"liked\"\n      action: \"playlist:liked\"\n    - name: \"focus\"\n      description: \"Deep focus\"\n      action: \"playlist:focus\"\n    - name: \"more\"\n      children:\n        - name: \"rare\"\n          action: \"playlist:rare\"\n- name: \"docs\"\n  description: \"A folder with a link\"\n  url: \"https://example.com/docs\"\n  children:\n    - name: \"readme\"\n      url: \"https://example.com/readme\"\n",
+   "options": {
+    "title": "spt",
+    "width": 80,
+    "height": 20,
+    "frontend": "spt",
+    "version": "v0.25.1-126",
+    "commands": [
+     {
+      "name": "reload menu",
+      "description": "Read the menu file again",
+      "action": "reload-menu"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": "a",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "m",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "b",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "/",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "r",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "u",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "n",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "c9264a2d0446ebc3",
+    "6c9103c32ea871b1",
+    "0c3bbde74f5ce724",
+    "61c759395904154d",
+    "0998e4bd3b1cb150",
+    "a8c40aad6149befc",
+    "360ce50414f6a03b",
+    "7d40e37912f8e117",
+    "99997f5c8a030b5e"
+   ]
+  },
+  {
+   "name": "the / pop-up in a folder",
+   "menu": "\n- name: \"radio\"\n  description: \"Radios\"\n  children:\n    - name: \"ambient electronic\"\n      description: \"Radio from a random song in ambient electronic\"\n      action: \"radio-random:ambient\"\n    - name: \"from this song\"\n      description: \"Radio from the song playing now\"\n      action: \"radio-current\"\n- name: \"search\"\n  description: \"Search Spotify\"\n  action: \"search\"\n- name: \"playlists\"\n  description: \"Your playlists\"\n  children:\n    - name: \"liked\"\n      action: \"playlist:liked\"\n    - name: \"focus\"\n      description: \"Deep focus\"\n      action: \"playlist:focus\"\n    - name: \"more\"\n      children:\n        - name: \"rare\"\n          action: \"playlist:rare\"\n- name: \"docs\"\n  description: \"A folder with a link\"\n  url: \"https://example.com/docs\"\n  children:\n    - name: \"readme\"\n      url: \"https://example.com/readme\"\n",
+   "options": {
+    "title": "spt",
+    "width": 80,
+    "height": 20,
+    "frontend": "spt",
+    "version": "v0.25.1-126",
+    "commands": [
+     {
+      "name": "reload menu",
+      "description": "Read the menu file again",
+      "action": "reload-menu"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": "p",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "l",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "a",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "/",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "l",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "a",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "v",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "`",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "/",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "c9264a2d0446ebc3",
+    "79f181550b68dc62",
+    "da6b0a82d110bd8b",
+    "b4761e04a50c9430",
+    "d1f63f1dc32cfcfe",
+    "8ca1799a6435c055",
+    "3391b6bb6bce96d3",
+    "4d3aa1bea9e9934e",
+    "efd9eb3951f9b36e",
+    "fd6ec5344cdfc619",
+    "746a94496ff8508a",
+    "b4761e04a50c9430",
+    "309a1c03e4d3606b",
+    "bcd023a855a13e2f",
+    "309a1c03e4d3606b",
+    "b54fd23da77cb8b4"
+   ]
+  },
+  {
+   "name": "the / pop-up goes to the top",
+   "menu": "\n- name: \"radio\"\n  description: \"Radios\"\n  children:\n    - name: \"ambient electronic\"\n      description: \"Radio from a random song in ambient electronic\"\n      action: \"radio-random:ambient\"\n    - name: \"from this song\"\n      description: \"Radio from the song playing now\"\n      action: \"radio-current\"\n- name: \"search\"\n  description: \"Search Spotify\"\n  action: \"search\"\n- name: \"playlists\"\n  description: \"Your playlists\"\n  children:\n    - name: \"liked\"\n      action: \"playlist:liked\"\n    - name: \"focus\"\n      description: \"Deep focus\"\n      action: \"playlist:focus\"\n    - name: \"more\"\n      children:\n        - name: \"rare\"\n          action: \"playlist:rare\"\n- name: \"docs\"\n  description: \"A folder with a link\"\n  url: \"https://example.com/docs\"\n  children:\n    - name: \"readme\"\n      url: \"https://example.com/readme\"\n",
+   "options": {
+    "title": "spt",
+    "width": 80,
+    "height": 20,
+    "frontend": "spt",
+    "version": "v0.25.1-126",
+    "commands": [
+     {
+      "name": "reload menu",
+      "description": "Read the menu file again",
+      "action": "reload-menu"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": "m",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "o",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "r",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "/",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "g",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "o",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": " ",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "t",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "o",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": " ",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "t",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "o",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "p",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "c9264a2d0446ebc3",
+    "40d75a779b0fab47",
+    "9d569a2904b8e1d4",
+    "dc6dbd64e6dda6ef",
+    "59270c38b913d128",
+    "ac5cbf0c55de8ba7",
+    "b3d9b0ac0da06576",
+    "923fd180099c37d4",
+    "aad600f05d4ac27a",
+    "1e85d3d17f76598f",
+    "6e1cede9c8a754d0",
+    "73f70fd908f7f6ca",
+    "8192d7e45aa51501",
+    "252260903226296e",
+    "9a7edb8e0028afea",
+    "e17c93d25b2b2987",
+    "fe773cda91fb4eb3"
+   ]
+  },
+  {
+   "name": "the / pop-up in a short frame",
+   "menu": "\n- name: \"radio\"\n  description: \"Radios\"\n  children:\n    - name: \"ambient electronic\"\n      description: \"Radio from a random song in ambient electronic\"\n      action: \"radio-random:ambient\"\n    - name: \"from this song\"\n      description: \"Radio from the song playing now\"\n      action: \"radio-current\"\n- name: \"search\"\n  description: \"Search Spotify\"\n  action: \"search\"\n- name: \"playlists\"\n  description: \"Your playlists\"\n  children:\n    - name: \"liked\"\n      action: \"playlist:liked\"\n    - name: \"focus\"\n      description: \"Deep focus\"\n      action: \"playlist:focus\"\n    - name: \"more\"\n      children:\n        - name: \"rare\"\n          action: \"playlist:rare\"\n- name: \"docs\"\n  description: \"A folder with a link\"\n  url: \"https://example.com/docs\"\n  children:\n    - name: \"readme\"\n      url: \"https://example.com/readme\"\n",
+   "options": {
+    "title": "s",
+    "width": 40,
+    "height": 7,
+    "frontend": "",
+    "version": "",
+    "commands": null
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "/",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "resize": [
+      40,
+      30
+     ]
+    },
+    {
+     "key": {
+      "key": "up",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "554a1a28b4d12f37",
+    "7c105012f8394100",
+    "daa9f5e2c9ff50d5",
+    "be5835f5b99c784d",
+    "3ec8facf3fe1bd58",
+    "26d6021568d73375",
+    "ad369cd33cd11484",
+    "b1e0433e50c91d67",
+    "7e5c77cea5231681",
+    "3e4571c02f52a8de",
+    "e741c8408cf7273e",
+    "3ec8facf3fe1bd58",
+    "3ec8facf3fe1bd58",
+    "e741c8408cf7273e"
+   ]
+  },
+  {
+   "name": "shift+backspace",
+   "menu": "\n- name: \"radio\"\n  description: \"Radios\"\n  children:\n    - name: \"ambient electronic\"\n      description: \"Radio from a random song in ambient electronic\"\n      action: \"radio-random:ambient\"\n    - name: \"from this song\"\n      description: \"Radio from the song playing now\"\n      action: \"radio-current\"\n- name: \"search\"\n  description: \"Search Spotify\"\n  action: \"search\"\n- name: \"playlists\"\n  description: \"Your playlists\"\n  children:\n    - name: \"liked\"\n      action: \"playlist:liked\"\n    - name: \"focus\"\n      description: \"Deep focus\"\n      action: \"playlist:focus\"\n    - name: \"more\"\n      children:\n        - name: \"rare\"\n          action: \"playlist:rare\"\n- name: \"docs\"\n  description: \"A folder with a link\"\n  url: \"https://example.com/docs\"\n  children:\n    - name: \"readme\"\n      url: \"https://example.com/readme\"\n",
+   "options": {
+    "title": "spt",
+    "width": 80,
+    "height": 20,
+    "frontend": "spt",
+    "version": "v0.25.1-126",
+    "commands": [
+     {
+      "name": "reload menu",
+      "description": "Read the menu file again",
+      "action": "reload-menu"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": "m",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "o",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "r",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "backspace",
+      "char": "",
+      "shift": true
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": true
+     }
+    }
+   ],
+   "want": [
+    "c9264a2d0446ebc3",
+    "40d75a779b0fab47",
+    "9d569a2904b8e1d4",
+    "dc6dbd64e6dda6ef",
+    "59270c38b913d128",
+    "ac5cbf0c55de8ba7",
+    "59270c38b913d128",
+    "9be8c33246731085"
+   ]
+  },
+  {
+   "name": "a long list scrolls",
+   "menu": "- {name: \"item 00\", action: \"a0\"}\n- {name: \"item 01\", action: \"a1\"}\n- {name: \"item 02\", action: \"a2\"}\n- {name: \"item 03\", action: \"a3\"}\n- {name: \"item 04\", action: \"a4\"}\n- {name: \"item 05\", action: \"a5\"}\n- {name: \"item 06\", action: \"a6\"}\n- {name: \"item 07\", action: \"a7\"}\n- {name: \"item 08\", action: \"a8\"}\n- {name: \"item 09\", action: \"a9\"}\n- {name: \"item 10\", action: \"a10\"}\n- {name: \"item 11\", action: \"a11\"}\n- {name: \"item 12\", action: \"a12\"}\n- {name: \"item 13\", action: \"a13\"}\n- {name: \"item 14\", action: \"a14\"}\n- {name: \"item 15\", action: \"a15\"}\n- {name: \"item 16\", action: \"a16\"}\n- {name: \"item 17\", action: \"a17\"}\n- {name: \"item 18\", action: \"a18\"}\n- {name: \"item 19\", action: \"a19\"}\n- {name: \"item 20\", action: \"a20\"}\n- {name: \"item 21\", action: \"a21\"}\n- {name: \"item 22\", action: \"a22\"}\n- {name: \"item 23\", action: \"a23\"}\n- {name: \"item 24\", action: \"a24\"}\n- {name: \"item 25\", action: \"a25\"}\n- {name: \"item 26\", action: \"a26\"}\n- {name: \"item 27\", action: \"a27\"}\n- {name: \"item 28\", action: \"a28\"}\n- {name: \"item 29\", action: \"a29\"}\n- name: \"deep\"\n  children:\n    - {name: \"leaf 00\", action: \"l0\"}\n    - {name: \"leaf 01\", action: \"l1\"}\n    - {name: \"leaf 02\", action: \"l2\"}\n    - {name: \"leaf 03\", action: \"l3\"}\n    - {name: \"leaf 04\", action: \"l4\"}\n    - {name: \"leaf 05\", action: \"l5\"}\n    - {name: \"leaf 06\", action: \"l6\"}\n    - {name: \"leaf 07\", action: \"l7\"}\n    - {name: \"leaf 08\", action: \"l8\"}\n    - {name: \"leaf 09\", action: \"l9\"}\n    - {name: \"leaf 10\", action: \"l10\"}\n    - {name: \"leaf 11\", action: \"l11\"}\n",
+   "options": {
+    "title": "fzt",
+    "width": 50,
+    "height": 8,
+    "frontend": "",
+    "version": "",
+    "commands": null
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "up",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "up",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "l",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "a",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "f",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": " ",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "0",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "d",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "p",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "up",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "up",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "pgdn",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "home",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "end",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "891039da612890db",
+    "34a7cefacc540ee2",
+    "0cd98e6c46da5484",
+    "34a7cefacc540ee2",
+    "be148304dbccd79c",
+    "be148304dbccd79c",
+    "be148304dbccd79c",
+    "be148304dbccd79c",
+    "be148304dbccd79c",
+    "be148304dbccd79c",
+    "be148304dbccd79c",
+    "96e8cd8fc9a32e2e",
+    "0553cec8d223a92a",
+    "be148304dbccd79c",
+    "be148304dbccd79c",
+    "be148304dbccd79c",
+    "be148304dbccd79c",
+    "96e8cd8fc9a32e2e",
+    "34a7cefacc540ee2",
+    "0cd98e6c46da5484",
+    "0cd98e6c46da5484",
+    "0cd98e6c46da5484",
+    "0cd98e6c46da5484"
+   ]
+  },
+  {
+   "name": "resizing",
+   "menu": "- {name: \"item 00\", action: \"a0\"}\n- {name: \"item 01\", action: \"a1\"}\n- {name: \"item 02\", action: \"a2\"}\n- {name: \"item 03\", action: \"a3\"}\n- {name: \"item 04\", action: \"a4\"}\n- {name: \"item 05\", action: \"a5\"}\n- {name: \"item 06\", action: \"a6\"}\n- {name: \"item 07\", action: \"a7\"}\n- {name: \"item 08\", action: \"a8\"}\n- {name: \"item 09\", action: \"a9\"}\n- {name: \"item 10\", action: \"a10\"}\n- {name: \"item 11\", action: \"a11\"}\n- {name: \"item 12\", action: \"a12\"}\n- {name: \"item 13\", action: \"a13\"}\n- {name: \"item 14\", action: \"a14\"}\n- {name: \"item 15\", action: \"a15\"}\n- {name: \"item 16\", action: \"a16\"}\n- {name: \"item 17\", action: \"a17\"}\n- {name: \"item 18\", action: \"a18\"}\n- {name: \"item 19\", action: \"a19\"}\n- {name: \"item 20\", action: \"a20\"}\n- {name: \"item 21\", action: \"a21\"}\n- {name: \"item 22\", action: \"a22\"}\n- {name: \"item 23\", action: \"a23\"}\n- {name: \"item 24\", action: \"a24\"}\n- {name: \"item 25\", action: \"a25\"}\n- {name: \"item 26\", action: \"a26\"}\n- {name: \"item 27\", action: \"a27\"}\n- {name: \"item 28\", action: \"a28\"}\n- {name: \"item 29\", action: \"a29\"}\n- name: \"deep\"\n  children:\n    - {name: \"leaf 00\", action: \"l0\"}\n    - {name: \"leaf 01\", action: \"l1\"}\n    - {name: \"leaf 02\", action: \"l2\"}\n    - {name: \"leaf 03\", action: \"l3\"}\n    - {name: \"leaf 04\", action: \"l4\"}\n    - {name: \"leaf 05\", action: \"l5\"}\n    - {name: \"leaf 06\", action: \"l6\"}\n    - {name: \"leaf 07\", action: \"l7\"}\n    - {name: \"leaf 08\", action: \"l8\"}\n    - {name: \"leaf 09\", action: \"l9\"}\n    - {name: \"leaf 10\", action: \"l10\"}\n    - {name: \"leaf 11\", action: \"l11\"}\n",
+   "options": {
+    "title": "fzt",
+    "width": 50,
+    "height": 30,
+    "frontend": "",
+    "version": "",
+    "commands": null
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "up",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "resize": [
+      50,
+      6
+     ]
+    },
+    {
+     "resize": [
+      50,
+      0
+     ]
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "resize": [
+      10,
+      3
+     ]
+    },
+    {
+     "key": {
+      "key": "up",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "891039da612890db",
+    "e3e749e4b635b948",
+    "04a5b6227357004f",
+    "29462e763fde3008",
+    "18a0f6d1b4e5eab8",
+    "3022205a20b83708",
+    "158812015d08bbbc"
+   ]
+  },
+  {
+   "name": "an empty menu",
+   "menu": "",
+   "options": {
+    "title": "fzt",
+    "width": 50,
+    "height": 10,
+    "frontend": "",
+    "version": "",
+    "commands": null
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "x",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "27f00dc15d41d6f3",
+    "27f00dc15d41d6f3",
+    "88dc5b679ceb20cc",
+    "88dc5b679ceb20cc",
+    "bc484bf93c34daf6",
+    "88dc5b679ceb20cc",
+    "f418ee572611a23f"
+   ]
+  },
+  {
+   "name": "an empty folder",
+   "menu": "- {name: empty, children: []}\n- {name: full, children: [{name: one, action: one}]}\n",
+   "options": {
+    "title": "fzt",
+    "width": 50,
+    "height": 10,
+    "frontend": "",
+    "version": "",
+    "commands": null
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "e3894442e4b9010b",
+    "0f0ac6f59786d5fe",
+    "da1110e53b1db559",
+    "cbbbeae7b3c61a70",
+    "b2c0fc39505b5fa1",
+    "5edbc3aa67e7874f"
+   ]
+  },
+  {
+   "name": "hidden rows are still searched",
+   "menu": "- {name: shown, action: s}\n- {name: secret, hidden: true, action: h}\n- name: vault\n  hidden: true\n  children:\n    - {name: inner, action: i}\n",
+   "options": {
+    "title": "fzt",
+    "width": 50,
+    "height": 10,
+    "frontend": "",
+    "version": "",
+    "commands": null
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": "s",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "c",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "r",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "i",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "n",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "n",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "r",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "i",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "n",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "n",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "5135139dd54ed07f",
+    "d1d032ca7af04aeb",
+    "85ce9383248b7844",
+    "faa53431521fad33",
+    "2d572890d8fbbbe4",
+    "d80ce6dac552502a",
+    "b6218010ae8fdbbf",
+    "b72d50692f03fad8",
+    "1519731f0d3fb6fc",
+    "ea1c00e6bd710e03",
+    "1534ceccfe745150",
+    "6c5514d436309b93",
+    "75dd6c2afa268522",
+    "05d3d4f9811806a6",
+    "75dd6c2afa268522",
+    "75dd6c2afa268522",
+    "75dd6c2afa268522",
+    "7eb83befa1933fa4"
+   ]
+  },
+  {
+   "name": "a stale palette in the menu is dropped",
+   "menu": "- {name: keep, action: k}\n- name: \":\"\n  hidden: true\n  children:\n    - {name: old, action: old}\n- {name: after, action: a}\n",
+   "options": {
+    "title": "tuimail",
+    "width": 60,
+    "height": 14,
+    "frontend": "tuimail",
+    "version": "",
+    "commands": [
+     {
+      "name": "info",
+      "description": "where this build came from",
+      "action": "info"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": "o",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "l",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "d",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "63b399dfe37de92d",
+    "17da7aec0e85209b",
+    "c4d6e7699cbba60b",
+    "69b32ddedff30968",
+    "9574d14eb3b97807",
+    "5d2f4a317a410e79",
+    "453f76f89709c799",
+    "f2830afec4351427"
+   ]
+  },
+  {
+   "name": "a menu that isn't a list",
+   "menu": "name: x\n",
+   "options": {
+    "title": "fzt",
+    "width": 50,
+    "height": 10,
+    "frontend": "",
+    "version": "",
+    "commands": null
+   },
+   "steps": null,
+   "want": [
+    "error"
+   ]
+  },
+  {
+   "name": "a menu fzt can't read",
+   "menu": "- name: [x\n",
+   "options": {
+    "title": "fzt",
+    "width": 50,
+    "height": 10,
+    "frontend": "",
+    "version": "",
+    "commands": null
+   },
+   "steps": null,
+   "want": [
+    "error"
+   ]
+  },
+  {
+   "name": "keys fzt doesn't know",
+   "menu": "\n- {name: \"reply\", description: \"r: reply\", action: \"reply\"}\n- {name: \"reply all\", description: \"R: reply to everyone\", action: \"reply-all\"}\n- {name: \"forward\", description: \"f: forward\", action: \"forward\"}\n- name: \"message\"\n  children:\n    - {name: \"reply\", description: \"reply from the message view\", action: \"message-reply\"}\n    - {name: \"archive\", action: \"archive\"}\n- name: \"whoami\"\n  children:\n    - {name: \"on\", action: \"whoami-on\"}\n    - {name: \"off\", action: \"whoami-off\"}\n- name: \"version\"\n  children:\n    - {name: \"on\", action: \"version-on\"}\n    - {name: \"off\", action: \"version-off\"}\n- {name: \"string lab\", description: \"program string-lab\", action: \"string-lab\"}\n",
+   "options": {
+    "title": "tuimail",
+    "width": 60,
+    "height": 14,
+    "frontend": "tuimail",
+    "version": "",
+    "commands": [
+     {
+      "name": "info",
+      "description": "where this build came from",
+      "action": "info"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "f13",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "ab",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "r",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "58470c217c7e602d",
+    "error",
+    "error",
+    "error",
+    "2ea00ad8d0ba236e"
+   ]
+  },
+  {
+   "name": "values spelled as yaml reads them",
+   "menu": "- {name: 0x1F, description: True, children: [{name: 0x1F, description: True}, {name: 1e6}, {name: 010}, {name: ~}, {name: '7'}]}\n- {name: yes, hidden: no}\n",
+   "options": {
+    "title": "fzt",
+    "width": 50,
+    "height": 12,
+    "frontend": "",
+    "version": "",
+    "commands": null
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "441dd0ca18a6674e",
+    "c526d2e2838034fe"
+   ]
+  },
+  {
+   "name": "unicode names",
+   "menu": "- {name: Ünïcode, action: u}\n- {name: ſtar, action: s}\n- {name: İstanbul, action: i}\n- {name: Straße, action: st}\n- {name: \"emoji 🎵 song\", action: e}\n",
+   "options": {
+    "title": "fzt",
+    "width": 50,
+    "height": 12,
+    "frontend": "",
+    "version": "",
+    "commands": null
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": "ü",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "n",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "ï",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "s",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "t",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "a",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "r",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "i",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "s",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "t",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "tab",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "S",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "T",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "R",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "A",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "S",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "S",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "E",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "🎵",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "e2185bdeb0ffa582",
+    "594fc25d9664824e",
+    "d30ac141826584d0",
+    "a7c93961a2ae6fc5",
+    "e50f2140fd5096ad",
+    "3d838da6124c21b6",
+    "3d838da6124c21b6",
+    "3d838da6124c21b6",
+    "3d838da6124c21b6",
+    "3d838da6124c21b6",
+    "5fbab5b59f020413",
+    "5fbab5b59f020413",
+    "3d838da6124c21b6",
+    "3d838da6124c21b6",
+    "3d838da6124c21b6",
+    "1c9d5a426ffb5ef0",
+    "c9cd761b19ef3ea4",
+    "c9cd761b19ef3ea4",
+    "1c9d5a426ffb5ef0",
+    "1c9d5a426ffb5ef0",
+    "1c9d5a426ffb5ef0",
+    "1c9d5a426ffb5ef0",
+    "1c9d5a426ffb5ef0",
+    "1c9d5a426ffb5ef0",
+    "1c9d5a426ffb5ef0",
+    "c9cd761b19ef3ea4",
+    "c9cd761b19ef3ea4",
+    "1c9d5a426ffb5ef0",
+    "02662bf1602f64c0"
+   ]
+  },
+  {
+   "name": "control characters in a query",
+   "menu": "\n- {name: \"reply\", description: \"r: reply\", action: \"reply\"}\n- {name: \"reply all\", description: \"R: reply to everyone\", action: \"reply-all\"}\n- {name: \"forward\", description: \"f: forward\", action: \"forward\"}\n- name: \"message\"\n  children:\n    - {name: \"reply\", description: \"reply from the message view\", action: \"message-reply\"}\n    - {name: \"archive\", action: \"archive\"}\n- name: \"whoami\"\n  children:\n    - {name: \"on\", action: \"whoami-on\"}\n    - {name: \"off\", action: \"whoami-off\"}\n- name: \"version\"\n  children:\n    - {name: \"on\", action: \"version-on\"}\n    - {name: \"off\", action: \"version-off\"}\n- {name: \"string lab\", description: \"program string-lab\", action: \"string-lab\"}\n",
+   "options": {
+    "title": "tuimail",
+    "width": 60,
+    "height": 14,
+    "frontend": "tuimail",
+    "version": "",
+    "commands": [
+     {
+      "name": "info",
+      "description": "where this build came from",
+      "action": "info"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "char",
+      "char": "r",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "\t",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "\u003c",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "\u0026",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "\u003e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "\u2028",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "58470c217c7e602d",
+    "2ea00ad8d0ba236e",
+    "34b3433f453dc2fb",
+    "58aad94243802f69",
+    "67ead1fc386e2381",
+    "fc5db10882b14698",
+    "faf5d0dbb2f7ba4a",
+    "faf5d0dbb2f7ba4a"
+   ]
+  },
+  {
+   "name": "space starts a search at the top",
+   "menu": "\n- {name: \"reply\", description: \"r: reply\", action: \"reply\"}\n- {name: \"reply all\", description: \"R: reply to everyone\", action: \"reply-all\"}\n- {name: \"forward\", description: \"f: forward\", action: \"forward\"}\n- name: \"message\"\n  children:\n    - {name: \"reply\", description: \"reply from the message view\", action: \"message-reply\"}\n    - {name: \"archive\", action: \"archive\"}\n- name: \"whoami\"\n  children:\n    - {name: \"on\", action: \"whoami-on\"}\n    - {name: \"off\", action: \"whoami-off\"}\n- name: \"version\"\n  children:\n    - {name: \"on\", action: \"version-on\"}\n    - {name: \"off\", action: \"version-off\"}\n- {name: \"string lab\", description: \"program string-lab\", action: \"string-lab\"}\n",
+   "options": {
+    "title": "tuimail",
+    "width": 60,
+    "height": 14,
+    "frontend": "tuimail",
+    "version": "",
+    "commands": [
+     {
+      "name": "info",
+      "description": "where this build came from",
+      "action": "info"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": " ",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "backspace",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": " ",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "r",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    }
+   ],
+   "want": [
+    "58470c217c7e602d",
+    "cd722bc5cacd6286",
+    "44ce0022276401d1",
+    "3044778054aabc8f",
+    "1650ecb7fa759c9a",
+    "31015c887edba7c9",
+    "3ebbe68a678f5b0c",
+    "92832a6ff92befe2",
+    "716a8bedbbb08020"
+   ]
+  }
+ ]
+}

@@ -6,6 +6,8 @@ fzt (fuzzy tiered) is a pure scoring and state engine: depth-aware tiered scorin
 
 ### Package structure
 
+The Rust fzt, kept identical to this one, is in `rust/`: see [Rust](#rust).
+
 - **`core/`** -- Public library. Data types (`Item`, `ItemAction`, `TieredScore`, `StyledRune`), fuzzy scoring (`FuzzyMatch`, `ScoreItem`), column parsing (`ParseLines`, `ComputeWidths`, `FormatRow`), YAML loading (`LoadYAML`, `LoadYAMLFromString`), ANSI parsing (`ParseANSI`, `StripANSI`), tree state management (`State`, `TreeContext`, `PushScope`, `PopScope`, `FilterItems`, `TreeVisibleItems`, `UpdateQueryExpansion`, `SyncTreeCursorToTopMatch`, `BuildScopePath`, `ExpandToPath`, `SetTitle`, `ClearTitle`), tree editing (`AddItemAfter`, `AddChildTo`, `DeleteItem`, `CanDelete`, `SerializeTree`), key handlers (`HandleUnifiedKey`, `HandleKeyEvent`, `HandleTreeKey`, `HandleSearchKey`, `ClickUnifiedRow`, `syncQueryToCursor`, `handleRenameKey`), the `TreeProvider` interface for pluggable data sources, `DirProvider` for filesystem trees, `ListDriveRoots` (Windows), and `Config`.
 - **`render/`** -- Headless rendering infrastructure. `Canvas` interface, `MemScreen` (in-memory grid with snapshot/styled-snapshot output), `Session`/`NewTreeSession` (headless wrapper for WASM/testing), ANSI serialization (`ToANSI`), structured data API (`GetVisibleRows`, `GetPromptState`, `GetUIState`), `Version` variable.
 - **`cmd/ansicheck/`**, **`cmd/debuginput/`**, **`cmd/icontest/`** -- Dev utilities.
@@ -38,6 +40,22 @@ go test ./core/...
 ```
 
 A change to how keys or the tree behave can break the tests of fzt-terminal (`tui`) and fzt-automate, which press keys through the real engine; their take-up of a release then fails. Before handing such a change over, run both repos' `go test ./...` with `go mod edit -replace github.com/romaine-life/fzt=<this checkout>` (fzt-automate also replaces fzt-terminal), and ship any test or renderer change they need alongside.
+
+## Rust
+
+fzt exists twice: the Go engine here, and a Rust one in `rust/` (the crate `fzt`, a workspace from the root `Cargo.toml`, as logline has it). The Rust apps (tuimail, spotify-player, fisch's coach) build the Rust one in, taking it by git tag (`fzt = { git = "https://forgejo.romaine.life/romaine-life/fzt", tag = "v…" }`); the Go apps import the Go one. Nelson, 2026-12-01 (FT-17, FZT2-10): fzt is kept in both languages, identical, rather than the Rust apps loading fzt.dll, which no test tied to what they were built against.
+
+The Rust crate is the Go engine plus the two layers fzt.dll put over it: fzt-terminal's `host` session (open a YAML menu, then key presses, resizes and prompts in, frames out as data) with the scrolling its renderer does as it draws, and fzt-frontend's `:` palette. Its API is `fzt::host::Session`, with the same JSON shapes fzt.dll used. It covers what that session reaches; the flat list, providers, rename and the item editor, which no host session reaches, aren't in it.
+
+**Identical** means the shared cases in `testdata/host` pass on both sides: each is a menu, options and steps, with the hash of every frame the Go host session answered, byte for byte as fzt.dll writes it. `cases.json` holds the written cases, `random.json` generated ones. fzt-terminal's `host/suite_test.go` writes and records them and checks the Go side against them (for the fzt version its `go.mod` requires); `rust/tests/host_cases.rs` replays them in Rust, in this repo's CI. So a change to how fzt behaves, here or in fzt-terminal's host or renderer scrolling or fzt-frontend's palette, is a change to both:
+
+1. Make it in Go, and the same in `rust/`.
+2. In a fzt-terminal checkout replacing fzt with this one (`go mod edit -replace github.com/romaine-life/fzt=<this checkout>`), record: `FZT_SUITE_RECORD=<this checkout> go test ./host -run TestSharedCases`. Add a written case there for the new behavior.
+3. `cargo test` here must pass. On a difference it prints the Rust frame; `FZT_SUITE_DUMP=<case name> go test ./host -run TestSharedCases -v` in fzt-terminal prints the Go ones.
+
+To look beyond the recorded cases, generate fresh random ones on the Go side and replay them: `FZT_SUITE_FUZZ=20000 FZT_SUITE_OUT=<file> go test ./host -run TestSharedCases` in fzt-terminal, then `FZT_SUITE_FILE=<file> cargo test --release --test host_cases` here.
+
+Go's string rules the results depend on are kept in `rust/src/gostr.rs` (case folding from Go's own tables, simple lowercasing), and yaml.v3's reading of a menu in `rust/src/yaml.rs`. The palette's `version` row names the fzt release the crate was built from (`build.rs`: the git tag Cargo checked out), as the Go one names its module version; the cases name `v0.0.0-suite` on both sides.
 
 ## Scoring Architecture
 
