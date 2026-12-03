@@ -42,7 +42,6 @@ pub mod tags;
 #[cfg(feature = "terminal")]
 pub mod terminal;
 pub mod uniseg;
-mod uniseg_tables;
 pub mod vt;
 pub mod yaml;
 

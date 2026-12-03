@@ -170,6 +170,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "uniseg",
  "windows-sys",
  "yaml-rust2",
 ]
@@ -491,6 +492,11 @@ name = "unicode-segmentation"
 version = "1.13.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c6f5d3c3b1bf09027a88a6bc961fc00497d651009560b5463668dc81b0fa87a8"
+
+[[package]]
+name = "uniseg"
+version = "0.1.0"
+source = "git+https://forgejo.romaine.life/romaine-life/uniseg?tag=v0.1.0#f75efd53be784e2ceff17bec67dc5d8961bdff97"
 
 [[package]]
 name = "version_check"
