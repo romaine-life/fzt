@@ -57,7 +57,7 @@ Cells are measured as the Go fzt measures them: `rust/src/uniseg.rs` is uniseg v
 
 To look beyond the recorded cases, generate fresh random ones on the Go side and replay them: `FZT_SUITE_FUZZ=20000 FZT_SUITE_OUT=<file> go test ./host -run TestSharedCases` in fzt-terminal, then `FZT_SUITE_FILE=<file> cargo test --release --test host_cases` here.
 
-Go's string rules the results depend on are kept in `rust/src/gostr.rs` (case folding from Go's own tables, simple lowercasing), and yaml.v3's reading of a menu in `rust/src/yaml.rs`. The palette's `version` row names the fzt release the crate was built from (`build.rs`: the git tag Cargo checked out), as the Go one names its module version; the cases name `v0.0.0-suite` on both sides.
+Go's string rules the results depend on are kept in `rust/src/gostr.rs` (case folding from Go's own tables, simple lowercasing), and yaml.v3's reading of a menu in `rust/src/yaml.rs`. The palette's `version` row names the fzt release the crate was built from (`build.rs`: the release tag on the commit Cargo checked out; for a program taking fzt as a git dependency, Cargo keeps that tag only in its own database, which the checkout was cloned from, so `build.rs` reads that too, and `rust/tests/version.rs` builds such a program and checks the version it sees, FZT-83), as the Go one names its module version; the cases name `v0.0.0-suite` on both sides.
 
 ## Scoring Architecture
 
@@ -150,6 +150,10 @@ All in `core/input.go`:
 - `gopkg.in/yaml.v3` -- YAML tree loading.
 
 ## Change Log
+
+### 2026-12-03 (the Rust fzt names its release as a git dependency)
+
+- A Rust program taking fzt by git tag got `dev` as fzt's version, so its palette showed `ERROR: use go run ./build` where the Go fzt shows its module version: Cargo's checkout of a git dependency has no tag on its commit; only Cargo's own database, which the checkout is cloned from, has it. `rust/build.rs` reads that database's tags too, and `rust/tests/version.rs` builds a program taking fzt by tag and checks the version it sees. Found by the fzt-browser conversion (ATT-70), which worked around it in its own build. OpenProject FZT-83.
 
 ### 2026-12-03 (the renderer in Rust)
 
