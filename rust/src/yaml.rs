@@ -429,7 +429,11 @@ fn flatten(
             items[parent as usize].children.push(my_idx);
         }
         match &e.children {
-            Some(Node::Scalar(..)) => {
+            // yaml.v3 decodes children into an interface{}: only a string
+            // goes the file route (refused here, as in Go's
+            // LoadYAMLFromString); a number, bool or timestamp is a folder
+            // with nothing in it.
+            Some(Node::Scalar(text, plain)) if !*plain || children_is_string(text) => {
                 return Err(format!(
                     "resolving children for {:?}: menus given as text can't name files",
                     e.name
@@ -444,6 +448,104 @@ fn flatten(
         }
     }
     Ok(())
+}
+
+/// Whether a plain scalar under `children` decodes to a Go string: what
+/// yaml.v3 resolves to neither null, bool, int, float nor timestamp.
+fn children_is_string(text: &str) -> bool {
+    !is_yaml_timestamp(text) && matches!(resolve(text), Resolved::Str)
+}
+
+/// yaml.v3's parseTimestamp: four digits and a dash, then what Go's
+/// time.Parse takes for one of `2006-1-2T15:4:5.999999999Z07:00`, the same
+/// with `t`, `2006-1-2 15:4:5.999999999` or `2006-1-2`.
+fn is_yaml_timestamp(s: &str) -> bool {
+    let b = s.as_bytes();
+    if b.len() < 5 || !b[..4].iter().all(u8::is_ascii_digit) || b[4] != b'-' {
+        return false;
+    }
+    // Go's getnum: one digit, or two when the second is one.
+    fn num(v: &[u8]) -> Option<(u32, &[u8])> {
+        let d = |i: usize| {
+            v.get(i)
+                .filter(|c| c.is_ascii_digit())
+                .map(|c| (c - b'0') as u32)
+        };
+        let a = d(0)?;
+        match d(1) {
+            Some(c) => Some((a * 10 + c, &v[2..])),
+            None => Some((a, &v[1..])),
+        }
+    }
+    fn lit(v: &[u8], c: u8) -> Option<&[u8]> {
+        (v.first() == Some(&c)).then(|| &v[1..])
+    }
+    let year: u32 = s[..4].parse().unwrap_or(0);
+    fn date(v: &[u8]) -> Option<(u32, u32, &[u8])> {
+        let (month, v) = num(v)?;
+        let v = lit(v, b'-')?;
+        let (day, v) = num(v)?;
+        if !(1..=12).contains(&month) || day > 31 {
+            return None;
+        }
+        Some((month, day, v))
+    }
+    let days_in = |m: u32| match m {
+        2 if (year.is_multiple_of(4) && !year.is_multiple_of(100)) || year.is_multiple_of(400) => {
+            29
+        }
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    };
+    fn clock(v: &[u8]) -> Option<&[u8]> {
+        let (h, v) = num(v)?;
+        let v = lit(v, b':')?;
+        let (m, v) = num(v)?;
+        let v = lit(v, b':')?;
+        let (sec, mut v) = num(v)?;
+        if h >= 24 || m >= 60 || sec >= 60 {
+            return None;
+        }
+        // An optional fraction: a period or comma and digits.
+        if v.len() >= 2 && (v[0] == b'.' || v[0] == b',') && v[1].is_ascii_digit() {
+            let mut i = 1;
+            while i < v.len() && v[i].is_ascii_digit() {
+                i += 1;
+            }
+            v = &v[i..];
+        }
+        Some(v)
+    }
+    let zone = |v: &[u8]| -> Option<()> {
+        if v == b"Z" {
+            return Some(());
+        }
+        if v.len() != 6 || !(v[0] == b'+' || v[0] == b'-') || v[3] != b':' {
+            return None;
+        }
+        let two = |i: usize| {
+            (v[i].is_ascii_digit() && v[i + 1].is_ascii_digit())
+                .then(|| (v[i] - b'0') * 10 + (v[i + 1] - b'0'))
+        };
+        let (h, m) = (two(1)?, two(4)?);
+        (h <= 24 && m <= 60).then_some(())
+    };
+    let rest = &b[5..];
+    let Some((month, day, after)) = date(rest) else {
+        return false;
+    };
+    if day < 1 || day > days_in(month) {
+        return false;
+    }
+    if after.is_empty() {
+        return true;
+    }
+    match after[0] {
+        b'T' | b't' => clock(&after[1..]).and_then(zone).is_some(),
+        b' ' => clock(&after[1..]).is_some_and(<[u8]>::is_empty),
+        _ => false,
+    }
 }
 
 fn entries_of(node: &Node) -> Result<Vec<Entry>, String> {
@@ -502,6 +604,78 @@ mod tests {
         assert_eq!(format_float(0.00001), "1e-05");
         assert_eq!(format_float(123456.0), "123456");
         assert_eq!(format_float(1234567.0), "1.234567e+06");
+    }
+
+    /// What the Go fzt answers for each `children` value, recorded from it:
+    /// accepted (a folder, or a leaf for null) or refused (a string, which
+    /// would name a file).
+    #[test]
+    fn children_values_as_go_answers() {
+        for (value, accepted) in [
+            ("3", true),
+            ("-3", true),
+            ("0x1F", true),
+            ("0o17", true),
+            ("1_000", true),
+            ("1.5", true),
+            (".5", true),
+            ("1e3", true),
+            ("true", true),
+            ("False", true),
+            ("yes", false),
+            ("no", false),
+            ("on", false),
+            ("~", true),
+            ("null", true),
+            ("", true),
+            ("''", false),
+            ("\"3\"", false),
+            ("!!str 3", false),
+            ("abc", false),
+            ("2001-12-14", true),
+            ("2001-2-3", true),
+            ("2001-13-01", false),
+            ("2001-02-29", false),
+            ("2000-02-29", true),
+            ("2001-12-14T21:59:43.10Z", true),
+            ("2001-12-14t21:59:43.10-05:00", true),
+            ("2001-12-14 21:59:43.10", true),
+            ("2001-12-14 21:59:43.10 -5", false),
+            ("2001-12-14T21:59:43Z", true),
+            ("2001-12-14T24:00:00Z", false),
+            ("2001-12-14T21:59:43+25:00", false),
+            ("2001-12-14T1:2:3Z", true),
+            ("2001-12-14x", false),
+            ("20011-12-14", false),
+            ("200-12-14", false),
+            ("2001-12-14T21:59:43", false),
+            ("2001-12-14 21:59", false),
+            ("2001-1-1 1:1:1,5", true),
+            (".inf", true),
+            ("-.inf", true),
+            (".nan", true),
+            ("+12", true),
+            ("0b101", true),
+            ("9223372036854775808", true),
+            ("18446744073709551616", true),
+            ("{}", true),
+            ("[]", true),
+            ("{a: 1}", true),
+            ("!!int 3", true),
+            ("2001-12-14T21:59:43.1234567890123Z", true),
+            ("1:20", false),
+            ("0777", true),
+        ] {
+            let menu = format!(
+                "- name: x
+  children: {value}"
+            );
+            assert_eq!(
+                load_yaml_from_str(&menu).is_ok(),
+                accepted,
+                "children: {value}"
+            );
+        }
     }
 
     #[test]
