@@ -287,7 +287,7 @@ fn session_loop(
 ) -> io::Result<()> {
     let (mut s, mut sc) = new_loop_state(items, &cfg, engine_version);
     enter_configured_folder(&mut s, &cfg, &sc);
-    let mut out = io::stdout();
+    let mut out = tty::Out::open()?;
     let mut screen = Painter::default();
     let mut input_item: Option<Item> = None;
     let mut asking: Option<(String, String, isize)> = None;
@@ -542,8 +542,9 @@ impl TermScreen {
             }
         };
         let (on, off) = modes();
-        let mut out = io::stdout();
-        if let Err(e) = out.write_all(on.as_bytes()).and_then(|_| out.flush()) {
+        if let Err(e) = tty::Out::open()
+            .and_then(|mut out| out.write_all(on.as_bytes()).and_then(|_| out.flush()))
+        {
             saved.restore();
             let _ = terminal::disable_raw_mode();
             return Err(e);
@@ -569,9 +570,10 @@ impl TermScreen {
 impl Drop for TermScreen {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
-        let mut out = io::stdout();
-        let _ = out.write_all(self.off.as_bytes());
-        let _ = out.flush();
+        if let Ok(mut out) = tty::Out::open() {
+            let _ = out.write_all(self.off.as_bytes());
+            let _ = out.flush();
+        }
         if let Some(r) = self.reader.take() {
             r.stop();
         }
@@ -579,21 +581,25 @@ impl Drop for TermScreen {
     }
 }
 
-/// Reading the terminal as it sends: on Windows, the console in virtual
-/// terminal input mode, every key record's character (tcell's winTty); on
-/// Unix, the bytes from standard input.
+/// The terminal, opened by name as tcell opens it (CONIN$ and CONOUT$ on
+/// Windows, /dev/tty on Unix), never through standard input and output: a
+/// caller that captures the program's output (`$path = fzt-picker-frontend`)
+/// gets only what the program prints, the pick, and the menu still draws.
+/// Reading it as it sends: on Windows, the console in virtual terminal input
+/// mode, every key record's character (tcell's winTty); on Unix, its bytes.
 #[cfg(windows)]
 mod tty {
-    use std::io;
+    use std::fs::File;
+    use std::io::{self, Write};
+    use std::os::windows::io::AsRawHandle;
     use std::sync::mpsc::Sender;
     use std::thread::{self, JoinHandle};
 
     use windows_sys::Win32::Foundation::{HANDLE, WAIT_OBJECT_0};
     use windows_sys::Win32::System::Console::{
         ENABLE_EXTENDED_FLAGS, ENABLE_PROCESSED_OUTPUT, ENABLE_VIRTUAL_TERMINAL_INPUT,
-        ENABLE_VIRTUAL_TERMINAL_PROCESSING, ENABLE_WINDOW_INPUT, GetConsoleMode, GetStdHandle,
-        INPUT_RECORD, KEY_EVENT, ReadConsoleInputW, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE,
-        SetConsoleMode, WINDOW_BUFFER_SIZE_EVENT,
+        ENABLE_VIRTUAL_TERMINAL_PROCESSING, ENABLE_WINDOW_INPUT, GetConsoleMode, INPUT_RECORD,
+        KEY_EVENT, ReadConsoleInputW, SetConsoleMode, WINDOW_BUFFER_SIZE_EVENT, WriteConsoleW,
     };
     use windows_sys::Win32::System::Threading::{
         CreateEventW, INFINITE, SetEvent, WaitForMultipleObjects,
@@ -604,8 +610,85 @@ mod tty {
     /// DISABLE_NEWLINE_AUTO_RETURN, as tcell sets it.
     const NO_AUTO_NL: u32 = 0x0008;
 
-    /// The console's modes before the menu, to put back.
+    /// The console's input or screen buffer, opened by name.
+    fn console(name: &str) -> io::Result<File> {
+        std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(name)
+    }
+
+    /// The console's screen, written as UTF-16 so every character draws
+    /// whatever the console's code page; a write is held until the flush
+    /// that ends a frame.
+    pub struct Out {
+        file: File,
+        pending: Vec<u8>,
+    }
+
+    impl Out {
+        pub fn open() -> io::Result<Out> {
+            Ok(Out {
+                file: console("CONOUT$")?,
+                pending: Vec::new(),
+            })
+        }
+    }
+
+    impl Write for Out {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            self.pending.extend_from_slice(buf);
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            let all: Vec<u16> = take_whole(&mut self.pending).encode_utf16().collect();
+            let mut units = &all[..];
+            while !units.is_empty() {
+                let mut n = units.len().min(8192);
+                if n < units.len() && (0xD800..0xDC00).contains(&units[n - 1]) {
+                    n -= 1;
+                }
+                let mut written = 0u32;
+                let ok = unsafe {
+                    WriteConsoleW(
+                        self.file.as_raw_handle() as HANDLE,
+                        units.as_ptr().cast(),
+                        n as u32,
+                        &mut written,
+                        std::ptr::null(),
+                    )
+                };
+                if ok == 0 {
+                    return Err(io::Error::last_os_error());
+                }
+                if written == 0 {
+                    return Err(io::Error::from(io::ErrorKind::WriteZero));
+                }
+                units = &units[written as usize..];
+            }
+            Ok(())
+        }
+    }
+
+    /// The whole characters written so far, taken out of `pending`; a
+    /// character split across writes stays for its rest, and bytes that
+    /// are no character draw as U+FFFD.
+    pub(super) fn take_whole(pending: &mut Vec<u8>) -> String {
+        let whole = match std::str::from_utf8(pending) {
+            Ok(s) => s.len(),
+            Err(e) if e.error_len().is_none() => e.valid_up_to(),
+            Err(_) => pending.len(),
+        };
+        let text = String::from_utf8_lossy(&pending[..whole]).into_owned();
+        pending.drain(..whole);
+        text
+    }
+
+    /// The console's modes before the menu, to put back, with its handles
+    /// held open while the menu is up.
     pub struct Modes {
+        _files: (File, File),
         input: HANDLE,
         output: HANDLE,
         in_mode: u32,
@@ -616,9 +699,10 @@ mod tty {
         /// Puts the console in tcell's modes: virtual terminal input with
         /// resize events, and virtual terminal output.
         pub fn set() -> io::Result<Modes> {
+            let (conin, conout) = (console("CONIN$")?, console("CONOUT$")?);
             unsafe {
-                let input = GetStdHandle(STD_INPUT_HANDLE);
-                let output = GetStdHandle(STD_OUTPUT_HANDLE);
+                let input = conin.as_raw_handle() as HANDLE;
+                let output = conout.as_raw_handle() as HANDLE;
                 let (mut in_mode, mut out_mode) = (0, 0);
                 if GetConsoleMode(input, &mut in_mode) == 0
                     || GetConsoleMode(output, &mut out_mode) == 0
@@ -634,6 +718,7 @@ mod tty {
                     ENABLE_VIRTUAL_TERMINAL_PROCESSING | NO_AUTO_NL | ENABLE_PROCESSED_OUTPUT,
                 );
                 Ok(Modes {
+                    _files: (conin, conout),
                     input,
                     output,
                     in_mode,
@@ -730,6 +815,7 @@ mod tty {
 
 #[cfg(not(windows))]
 mod tty {
+    use std::fs::File;
     use std::io::{self, Read};
     use std::os::fd::AsRawFd;
     use std::sync::Arc;
@@ -738,6 +824,22 @@ mod tty {
     use std::thread::{self, JoinHandle};
 
     use super::Ev;
+
+    fn open_tty() -> io::Result<File> {
+        std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open("/dev/tty")
+    }
+
+    /// The terminal's screen.
+    pub struct Out;
+
+    impl Out {
+        pub fn open() -> io::Result<File> {
+            open_tty()
+        }
+    }
 
     /// Nothing to set beyond raw mode.
     pub struct Modes;
@@ -759,9 +861,9 @@ mod tty {
         pub fn start(tx: Sender<Ev>, _modes: Modes) -> io::Result<Reader> {
             let stop = Arc::new(AtomicBool::new(false));
             let stopping = stop.clone();
+            let mut terminal = open_tty()?;
             let thread = thread::spawn(move || {
-                let stdin = io::stdin();
-                let fd = stdin.as_raw_fd();
+                let fd = terminal.as_raw_fd();
                 let mut buf = [0u8; 4096];
                 while !stopping.load(Ordering::Relaxed) {
                     // Wait at most 100 ms, to notice the menu ending.
@@ -774,7 +876,7 @@ mod tty {
                     if ready <= 0 {
                         continue;
                     }
-                    match stdin.lock().read(&mut buf) {
+                    match terminal.read(&mut buf) {
                         Ok(0) | Err(_) => return,
                         Ok(n) => {
                             if tx.send(Ev::Utf8(buf[..n].to_vec())).is_err() {
@@ -938,6 +1040,23 @@ fn set_style(out: &mut impl Write, st: Style) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn the_console_gets_whole_characters() {
+        let icon = "\u{F024B}".as_bytes();
+        let mut pending = b"ab".to_vec();
+        pending.extend_from_slice(&icon[..2]);
+        assert_eq!(tty::take_whole(&mut pending), "ab");
+        assert_eq!(pending, &icon[..2]);
+        pending.extend_from_slice(&icon[2..]);
+        pending.extend_from_slice("\u{2500}x".as_bytes());
+        assert_eq!(tty::take_whole(&mut pending), "\u{F024B}\u{2500}x");
+        assert!(pending.is_empty());
+        pending.extend_from_slice(b"a\xffb");
+        assert_eq!(tty::take_whole(&mut pending), "a\u{FFFD}b");
+        assert!(pending.is_empty());
+    }
 
     #[test]
     fn keys_reach_the_engine_as_tcell_hands_them_over() {
