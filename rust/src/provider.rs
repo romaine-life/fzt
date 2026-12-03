@@ -9,7 +9,6 @@ use std::collections::HashSet;
 use std::fmt;
 use std::sync::Arc;
 
-use crate::gopath;
 use crate::gostr::equal_fold;
 use crate::state::{Config, Item, State, TreeContext, push_scope, root_items_of};
 
@@ -228,7 +227,12 @@ pub fn split_path_os(p: &str, windows: bool) -> Vec<String> {
     let mut parts: Vec<String> = Vec::new();
     let mut p = p.to_string();
     loop {
-        let (dir, file) = gopath::split_os(&p, windows);
+        let (dir, file) = if windows {
+            gopath::windows::split(&p)
+        } else {
+            gopath::unix::split(&p)
+        };
+        let (dir, file) = (dir.to_string(), file.to_string());
         if !file.is_empty() {
             parts.insert(0, file);
         }

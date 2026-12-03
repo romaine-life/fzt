@@ -435,13 +435,17 @@ fn flatten(
             // with nothing in it.
             Some(Node::Scalar(text, plain)) if !*plain || children_is_string(text) => {
                 return Err(format!(
-                    "resolving children for {:?}: menus given as text can't name files",
-                    e.name
+                    "resolving children for {}: menus given as text can't name files",
+                    gostrings::strconv::quote(&e.name)
                 ));
             }
             Some(node @ Node::Seq(_)) => {
-                let inline = entries_of(node)
-                    .map_err(|err| format!("parsing inline children for {:?}: {err}", e.name))?;
+                let inline = entries_of(node).map_err(|err| {
+                    format!(
+                        "parsing inline children for {}: {err}",
+                        gostrings::strconv::quote(&e.name)
+                    )
+                })?;
                 flatten(inline, depth + 1, my_idx as isize, &path, items)?;
             }
             _ => {}

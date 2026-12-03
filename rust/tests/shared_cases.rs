@@ -7,8 +7,8 @@
 use std::path::PathBuf;
 
 use fzt::ansi::{parse_ansi, strip_ansi};
-use fzt::gopath::{base_os, clean_os, dir_os, join_os, split_os};
 use fzt::provider::split_path_os;
+use gopath::windows;
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -76,13 +76,13 @@ fn windows_paths() {
     let f: PathFile = serde_json::from_str(&testdata("paths/windows.json")).unwrap();
     let mut failures = Vec::new();
     for c in &f.paths {
-        let (d, b) = split_os(&c.path, true);
+        let (d, b) = windows::split(&c.path);
         let got = (
-            clean_os(&c.path, true),
-            [d, b],
-            dir_os(&c.path, true),
-            base_os(&c.path, true),
-            split_path_os(&clean_os(&c.path, true), true),
+            windows::clean(&c.path),
+            [d.to_string(), b.to_string()],
+            windows::dir(&c.path),
+            windows::base(&c.path),
+            split_path_os(&windows::clean(&c.path), true),
         );
         let want = (
             c.clean.clone(),
@@ -98,7 +98,7 @@ fn windows_paths() {
     for c in &f.joins {
         let elems = c.elems.clone().unwrap_or_default();
         let refs: Vec<&str> = elems.iter().map(String::as_str).collect();
-        let got = join_os(&refs, true);
+        let got = windows::join(&refs);
         if got != c.join {
             failures.push(format!("Join{elems:?}: Rust {got:?}, Go {:?}", c.join));
         }

@@ -5,7 +5,6 @@
 
 use std::path::PathBuf;
 
-use fzt::gopath;
 use fzt::host::{Frame, KeyEvent, Options, Prompt, Session};
 use fzt::provider::{Provider, TreeProvider};
 use fzt::state::Item;

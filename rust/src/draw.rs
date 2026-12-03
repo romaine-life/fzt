@@ -669,8 +669,8 @@ fn draw_keycaps(c: &mut dyn Canvas, keys: &[String], right: isize, y: isize) -> 
 /// the left to fit `max_w`.
 fn scoped_path(ctx: &TreeContext, max_w: isize) -> String {
     let mut path = crate::provider::item_full_path(ctx, ctx.scope_parent());
-    if !path.ends_with(crate::gopath::SEPARATOR) {
-        path.push(crate::gopath::SEPARATOR);
+    if !path.ends_with(gopath::SEPARATOR) {
+        path.push(gopath::SEPARATOR);
     }
     let chars: Vec<char> = path.chars().collect();
     if max_w > 1 && chars.len() as isize > max_w {

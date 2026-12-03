@@ -29,7 +29,6 @@ pub mod ansi;
 pub mod checklist;
 pub mod draw;
 pub mod frame;
-pub mod gopath;
 pub mod gostr;
 pub mod host;
 pub mod input;
