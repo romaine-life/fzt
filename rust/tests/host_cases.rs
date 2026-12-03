@@ -5,7 +5,10 @@
 
 use std::path::PathBuf;
 
+use fzt::gopath;
 use fzt::host::{Frame, KeyEvent, Options, Prompt, Session};
+use fzt::provider::{Provider, TreeProvider};
+use fzt::state::Item;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
@@ -28,6 +31,95 @@ struct Case {
     /// the renderer was shared.
     #[serde(default)]
     screens: Vec<String>,
+    /// Folders loaded as they are entered, instead of the menu (see
+    /// FolderFixture).
+    #[serde(default)]
+    files: Vec<String>,
+    /// The only system the case plays on, when set.
+    #[serde(default)]
+    os: String,
+}
+
+/// The cases' filesystem, as fzt-terminal's suite builds it (folderFixture):
+/// slash paths, each one's folders and a path ending in a slash being
+/// folders, the rest files; the top rows are the first parts in the order
+/// they first appear, and a folder lists its folders, then its files with
+/// their full path as a second field, each in name order.
+struct FolderFixture(Vec<String>);
+
+impl FolderFixture {
+    fn entries(&self) -> std::collections::HashMap<String, bool> {
+        let mut out = std::collections::HashMap::new();
+        for p in &self.0 {
+            let parts: Vec<&str> = p.trim_end_matches('/').split('/').collect();
+            for i in 0..parts.len() {
+                let path = parts[..=i].join("/");
+                let dir = i < parts.len() - 1 || p.ends_with('/');
+                let e = out.entry(path).or_insert(false);
+                *e = *e || dir;
+            }
+        }
+        out
+    }
+
+    fn roots(&self) -> Vec<Item> {
+        let mut seen: Vec<&str> = Vec::new();
+        for p in &self.0 {
+            let root = p.split('/').next().unwrap_or("");
+            if !seen.contains(&root) {
+                seen.push(root);
+            }
+        }
+        seen.into_iter()
+            .map(|r| Item {
+                fields: vec![r.to_string()],
+                has_children: true,
+                parent_idx: -1,
+                ..Default::default()
+            })
+            .collect()
+    }
+}
+
+impl TreeProvider for FolderFixture {
+    fn load_children(&self, parent_path: &str) -> Vec<Item> {
+        let parent = parent_path.replace('\\', "/");
+        let parent = parent.strip_suffix('/').unwrap_or(&parent);
+        let (mut dirs, mut files) = (Vec::new(), Vec::new());
+        for (path, is_dir) in self.entries() {
+            let Some(i) = path.rfind('/') else { continue };
+            if &path[..i] != parent {
+                continue;
+            }
+            let name = &path[i + 1..];
+            let mut item = Item {
+                fields: vec![name.to_string()],
+                has_children: is_dir,
+                parent_idx: -1,
+                ..Default::default()
+            };
+            if is_dir {
+                dirs.push(item);
+            } else {
+                item.fields.push(gopath::join(&[parent_path, name]));
+                files.push(item);
+            }
+        }
+        dirs.sort_by(|a: &Item, b: &Item| a.fields[0].cmp(&b.fields[0]));
+        files.sort_by(|a: &Item, b: &Item| a.fields[0].cmp(&b.fields[0]));
+        dirs.extend(files);
+        dirs
+    }
+}
+
+fn this_os() -> &'static str {
+    if cfg!(windows) {
+        "windows"
+    } else if cfg!(target_os = "macos") {
+        "darwin"
+    } else {
+        "linux"
+    }
 }
 
 #[derive(Deserialize, Debug)]
@@ -95,9 +187,17 @@ fn play(case: &Case, version: &str, dump: bool) -> (Answers, Answers) {
         (hash(&json), if dump { json } else { String::new() })
     };
     let refused = || ("error".to_string(), String::new());
-    let Ok((mut session, first)) = Session::open_versioned(&case.menu, &case.options, version)
-    else {
-        return (vec![refused()], vec![refused()]);
+    let (mut session, first) = if case.files.is_empty() {
+        let Ok(opened) = Session::open_versioned(&case.menu, &case.options, version) else {
+            return (vec![refused()], vec![refused()]);
+        };
+        opened
+    } else {
+        let f = FolderFixture(case.files.clone());
+        let roots = f.roots();
+        let mut s = Session::open_items(roots, &case.options, Some(Provider::new(f)), version);
+        let first = s.frame();
+        (s, first)
     };
     let mut out = vec![answer(first)];
     let mut screens = vec![screen(&mut session, dump)];
@@ -125,6 +225,9 @@ fn replay(path: PathBuf) -> Vec<String> {
     assert!(!suite.cases.is_empty(), "{} has no cases", path.display());
     let mut failures = Vec::new();
     for case in &suite.cases {
+        if !case.os.is_empty() && case.os != this_os() {
+            continue;
+        }
         let (got, screens) = play(case, &suite.engine_version, false);
         let differs =
             got.len() != case.want.len() || got.iter().zip(&case.want).any(|(g, w)| g.0 != *w);

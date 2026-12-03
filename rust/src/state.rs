@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 
 use crate::keys::KeyAction;
+use crate::provider::{Provider, load_on_entry};
 use crate::scorer::{self, TieredScore};
 use crate::tags::{self, TagTerm};
 
@@ -203,6 +204,15 @@ pub struct Config {
     /// The tree view is drawn only as tall as it needs (FitRows), for a host
     /// placing the box by its bottom row.
     pub fit_height: bool,
+    /// Loads a folder's rows when it is entered (the file picker's
+    /// [`crate::provider::DirProvider`]).
+    pub provider: Option<Provider>,
+    /// A path the menu opens at through the provider (the start folder of a
+    /// file picker).
+    pub focused_dir: String,
+    /// The folder the menu opens inside, by name from the root (`["tmux"]`),
+    /// as if the user had entered it; backing out reaches the root.
+    pub start_folder: Vec<String>,
 }
 
 /// The context stack and what applies across it.
@@ -247,6 +257,8 @@ pub struct State {
     pub panel: Panel,
     /// Rows (by path) whose last run printed more than the panel holds.
     pub overruns: HashMap<String, bool>,
+    /// Loads folders as they are entered (Go: State.Provider).
+    pub provider: Option<Provider>,
 }
 
 /// How long a title flash lasts.
@@ -713,6 +725,10 @@ pub fn push_scope(s: &mut State, idx: usize, cfg: &Config, search_cols: &[isize]
         cur.cursor = c;
         cur.index = tc;
         cur.offset = to;
+    }
+    load_on_entry(s, idx);
+    {
+        let ctx = s.top_mut();
         let was = ctx.expanded(idx);
         ctx.scope.push(ScopeLevel {
             parent_idx: idx as isize,

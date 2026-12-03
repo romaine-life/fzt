@@ -29,6 +29,7 @@ use crate::draw::draw_unified;
 use crate::input::{ActionResult, Key, handle_unified_key};
 use crate::keys::{click_unified_row_result, go_home, key_popup_open};
 use crate::palette::inject_command_folder;
+use crate::provider::enter_configured_folder;
 use crate::screen::{Canvas, MemScreen};
 use crate::session::{INPUT_MODE, apply_frontend_config, process_action};
 use crate::state::{Config, Item, State, new_state, rest_cursor};
@@ -285,6 +286,7 @@ fn session_loop(
     on_pick: &mut dyn FnMut(Pick) -> bool,
 ) -> io::Result<()> {
     let (mut s, mut sc) = new_loop_state(items, &cfg, engine_version);
+    enter_configured_folder(&mut s, &cfg, &sc);
     let mut out = io::stdout();
     let mut screen = Painter::default();
     let mut input_item: Option<Item> = None;
@@ -356,6 +358,7 @@ fn session_loop(
                             (s.panel, s.overruns) = (panel, overruns);
                             input_item = None;
                             asking = None;
+                            enter_configured_folder(&mut s, &cfg, &sc);
                         }
                         LiveEvent::Ask(hint, text, selected) => {
                             s.enter_prompt_mode(INPUT_MODE, ASK_ACTION, None, &hint);

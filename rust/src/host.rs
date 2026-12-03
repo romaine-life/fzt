@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::frame::{PromptState, UiState, VisibleRow};
 use crate::input::Key;
 use crate::palette::handle_command_action;
+use crate::provider::Provider;
 use crate::session::{Session as View, SessionFrame};
 use crate::state::{CommandItem, Config, Item};
 use crate::yaml::load_yaml_from_str;
@@ -55,6 +56,15 @@ pub struct Options {
     /// Drawn only as tall as the view needs.
     #[serde(rename = "fitHeight", skip_serializing_if = "is_false")]
     pub fit_height: bool,
+    /// One folder at a time, as a file picker shows them.
+    #[serde(rename = "scopedView", skip_serializing_if = "is_false")]
+    pub scoped_view: bool,
+    /// Enter picks a folder rather than entering it.
+    #[serde(rename = "foldersOnly", skip_serializing_if = "is_false")]
+    pub folders_only: bool,
+    /// The path a menu with a provider opens at.
+    #[serde(rename = "focusedDir", skip_serializing_if = "String::is_empty")]
+    pub focused_dir: String,
 }
 
 fn is_false(b: &bool) -> bool {
@@ -169,8 +179,21 @@ impl Session {
         opts: &Options,
         engine_version: &str,
     ) -> Result<(Self, Frame), Error> {
-        let mut items =
-            load_yaml_from_str(menu).map_err(|e| Error(format!("loading menu: {e}")))?;
+        let items = load_yaml_from_str(menu).map_err(|e| Error(format!("loading menu: {e}")))?;
+        let mut session = Self::open_items(items, opts, None, engine_version);
+        let frame = session.frame();
+        Ok((session, frame))
+    }
+
+    /// Opens a session over `items`, with `provider` loading folders as they
+    /// are entered (Go: the host's openItems, which the shared cases use).
+    #[doc(hidden)]
+    pub fn open_items(
+        mut items: Vec<Item>,
+        opts: &Options,
+        provider: Option<Provider>,
+        engine_version: &str,
+    ) -> Self {
         let mut header_lines = 0;
         if !opts.header.is_empty() {
             items.insert(
@@ -207,6 +230,10 @@ impl Session {
                 })
                 .collect(),
             env_tags: vec!["host".into()],
+            scoped_view: opts.scoped_view,
+            folders_only: opts.folders_only,
+            focused_dir: opts.focused_dir.clone(),
+            provider,
             ..Default::default()
         };
         let view = View::new(
@@ -216,9 +243,7 @@ impl Session {
             opts.height as isize,
             engine_version,
         );
-        let mut session = Session { view };
-        let frame = session.frame();
-        Ok((session, frame))
+        Session { view }
     }
 
     /// What to draw now.

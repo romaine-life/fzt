@@ -98,6 +98,11 @@ pub fn format_output(item: &Item, cfg: &Config) -> String {
             .collect();
         return parts.join("\t");
     }
+    // With no columns chosen, the line the item came from, or what it stands
+    // for (a file picker's full path).
+    if !item.original.is_empty() {
+        return item.original.clone();
+    }
     item.fields.join("\t")
 }
 

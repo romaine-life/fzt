@@ -668,9 +668,9 @@ fn draw_keycaps(c: &mut dyn Canvas, keys: &[String], right: isize, y: isize) -> 
 /// The folder you are in as a full path with a trailing separator, cut from
 /// the left to fit `max_w`.
 fn scoped_path(ctx: &TreeContext, max_w: isize) -> String {
-    let mut path = item_full_path(ctx, ctx.scope_parent());
-    if !path.ends_with(std::path::MAIN_SEPARATOR) {
-        path.push(std::path::MAIN_SEPARATOR);
+    let mut path = crate::provider::item_full_path(ctx, ctx.scope_parent());
+    if !path.ends_with(crate::gopath::SEPARATOR) {
+        path.push(crate::gopath::SEPARATOR);
     }
     let chars: Vec<char> = path.chars().collect();
     if max_w > 1 && chars.len() as isize > max_w {
@@ -680,35 +680,6 @@ fn scoped_path(ctx: &TreeContext, max_w: isize) -> String {
         return out;
     }
     path
-}
-
-/// An item's filesystem path, its ancestors' names joined (Go: ItemFullPath).
-/// A bare drive (`D:`) gains its separator.
-pub fn item_full_path(ctx: &TreeContext, idx: isize) -> String {
-    let mut parts = Vec::new();
-    let mut i = idx;
-    while i >= 0 && (i as usize) < ctx.all_items.len() {
-        let item = &ctx.all_items[i as usize];
-        if let Some(n) = item.fields.first() {
-            parts.push(n.clone());
-        }
-        i = item.parent_idx;
-    }
-    parts.reverse();
-    if parts.is_empty() {
-        return String::new();
-    }
-    if parts[0].len() == 2 && parts[0].as_bytes()[1] == b':' {
-        parts[0].push(std::path::MAIN_SEPARATOR);
-    }
-    let mut out = String::new();
-    for p in parts.iter().filter(|p| !p.is_empty()) {
-        if !out.is_empty() && !out.ends_with(std::path::MAIN_SEPARATOR) {
-            out.push(std::path::MAIN_SEPARATOR);
-        }
-        out.push_str(p);
-    }
-    out
 }
 
 /// Draws the latest command result as a box of PANEL_ROWS rows at y.

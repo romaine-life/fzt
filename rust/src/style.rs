@@ -21,6 +21,17 @@ impl Color {
         Color(VALID + n as u64)
     }
 
+    /// tcell.PaletteColor(i) for any int, as an ANSI escape can name one
+    /// past 255 (`38;5;300`): the index with the valid bit set.
+    pub const fn palette_index(i: i64) -> Color {
+        Color(i as u64 | VALID)
+    }
+
+    /// The colour as tcell's number.
+    pub const fn raw(self) -> u64 {
+        self.0
+    }
+
     /// An RGB colour.
     pub const fn rgb(r: u8, g: u8, b: u8) -> Color {
         Color(VALID | IS_RGB | ((r as u64) << 16) | ((g as u64) << 8) | b as u64)

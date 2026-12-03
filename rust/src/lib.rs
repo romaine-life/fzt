@@ -25,14 +25,17 @@
 //! assert_eq!((pick.kind.as_str(), pick.action.as_str()), ("select", "forward"));
 //! ```
 
+pub mod ansi;
 pub mod checklist;
 pub mod draw;
 pub mod frame;
-mod gostr;
+pub mod gopath;
+pub mod gostr;
 pub mod host;
 pub mod input;
 pub mod keys;
 pub mod palette;
+pub mod provider;
 pub mod scorer;
 pub mod screen;
 pub mod session;

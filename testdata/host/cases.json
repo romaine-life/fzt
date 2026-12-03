@@ -8401,6 +8401,897 @@
     "cbb7650e0f5a1d24",
     "08246bb0de69154f"
    ]
+  },
+  {
+   "name": "picker: a file picker opens at its start folder",
+   "menu": "",
+   "options": {
+    "title": " File picker",
+    "width": 70,
+    "height": 14,
+    "frontend": "picker",
+    "version": "",
+    "commands": null,
+    "border": true,
+    "header": [
+     "Name"
+    ],
+    "hidePalette": true,
+    "scopedView": true,
+    "focusedDir": "C:/Users/nelson/Documents"
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "left",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "left",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "d",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "o",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "w",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "left",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": " ",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "right",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "backspace",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "backspace",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "files": [
+    "C:/Users/nelson/Documents/notes.txt",
+    "C:/Users/nelson/Documents/taxes 2025.pdf",
+    "C:/Users/nelson/Documents/drafts/",
+    "C:/Users/nelson/Downloads/setup.exe",
+    "C:/Users/nelson/AppData/Local/",
+    "C:/Program Files/at-home/",
+    "D:/repos/fzt/core/tree.go",
+    "D:/repos/fzt/README.md",
+    "D:/repos/fzt-picker/",
+    "D:/repos/my-homepage/index.html",
+    "D:/music/"
+   ],
+   "os": "windows",
+   "want": [
+    "1c90dd53dadd7e0e",
+    "2305edd9c36abed4",
+    "b7f52f848f6298ad",
+    "d7d445b4a409930b",
+    "b7966937712384f0",
+    "0091804fb9e1d602",
+    "3e2ae621a4e3dc0a",
+    "c567b7e2e3b51b6a",
+    "a751ab6a8ab1b38f",
+    "a751ab6a8ab1b38f",
+    "fa546ab1b077857a",
+    "b7966937712384f0",
+    "0091804fb9e1d602",
+    "b7966937712384f0",
+    "773d0a146a0ed221",
+    "b7966937712384f0",
+    "0091804fb9e1d602",
+    "2b3af9d831d8580d",
+    "c5c9fe44e09aaabd"
+   ],
+   "screens": [
+    "fb91619f97929ba7",
+    "aa880f9939790332",
+    "d418c33b98ba1bee",
+    "d418c33b98ba1bee",
+    "5ef2f45b4ddbc0ab",
+    "fb72ee29297bf2b0",
+    "06cb241da0cd0e9d",
+    "04fccc20fda21ed9",
+    "b3549f8f8d729a27",
+    "b3549f8f8d729a27",
+    "d844ecb1f6015106",
+    "5ef2f45b4ddbc0ab",
+    "fb72ee29297bf2b0",
+    "5ef2f45b4ddbc0ab",
+    "0153c9fbee7d6937",
+    "5ef2f45b4ddbc0ab",
+    "fb72ee29297bf2b0",
+    "6c8bfea6eea5c7fb",
+    "762a5ba65aa40ed5"
+   ]
+  },
+  {
+   "name": "picker: a folder picker picks with Enter",
+   "menu": "",
+   "options": {
+    "title": "󰉋 Folder picker",
+    "width": 70,
+    "height": 14,
+    "frontend": "picker",
+    "version": "",
+    "commands": null,
+    "border": true,
+    "header": [
+     "Name"
+    ],
+    "hidePalette": true,
+    "scopedView": true,
+    "foldersOnly": true,
+    "focusedDir": "D:/repos"
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "p",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "i",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "c",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "k",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "tab",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "left",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "right",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "m",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "y",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": true
+     }
+    }
+   ],
+   "files": [
+    "C:/Users/nelson/Documents/notes.txt",
+    "C:/Users/nelson/Documents/taxes 2025.pdf",
+    "C:/Users/nelson/Documents/drafts/",
+    "C:/Users/nelson/Downloads/setup.exe",
+    "C:/Users/nelson/AppData/Local/",
+    "C:/Program Files/at-home/",
+    "D:/repos/fzt/core/tree.go",
+    "D:/repos/fzt/README.md",
+    "D:/repos/fzt-picker/",
+    "D:/repos/my-homepage/index.html",
+    "D:/music/"
+   ],
+   "os": "windows",
+   "want": [
+    "a975cfb8a7e706c5",
+    "244ad7d115e0bdc9",
+    "2c560e8a11f2b6bf",
+    "ae5e0f984177d88a",
+    "a02b3df995cf63ed",
+    "b82db5588c7ed93d",
+    "63cbf8082ce4cc3c",
+    "cc1dda5427a12887",
+    "9443a8dab760c1dc",
+    "a975cfb8a7e706c5",
+    "efd03b65815a7909",
+    "a102c18f0d86d43d",
+    "a975cfb8a7e706c5",
+    "1a8b67c86bf14fea",
+    "250604cee7c21366",
+    "94b8aad0b03db01a"
+   ],
+   "screens": [
+    "c43c8917119f7004",
+    "c43c8917119f7004",
+    "9fcc760345acb725",
+    "a2e3a29f51fc3d85",
+    "a43133ca2d9dd18d",
+    "a4bd1bbaeca92623",
+    "a4bd1bbaeca92623",
+    "2edf3049301ecda5",
+    "2edf3049301ecda5",
+    "c43c8917119f7004",
+    "d36e62ec3787c961",
+    "37fe16e503ddeea2",
+    "c43c8917119f7004",
+    "04a2180ce62c7032",
+    "c5d10a636bb6a98d",
+    "c5d10a636bb6a98d"
+   ]
+  },
+  {
+   "name": "picker: a start folder that isn't there",
+   "menu": "",
+   "options": {
+    "title": "󰉋 Folder picker",
+    "width": 70,
+    "height": 14,
+    "frontend": "picker",
+    "version": "",
+    "commands": null,
+    "border": true,
+    "header": [
+     "Name"
+    ],
+    "hidePalette": true,
+    "scopedView": true,
+    "foldersOnly": true,
+    "focusedDir": "D:/repos/gone/deeper"
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "up",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "f",
+      "shift": false
+     }
+    },
+    {
+     "click": 4
+    },
+    {
+     "click": 3
+    }
+   ],
+   "files": [
+    "C:/Users/nelson/Documents/notes.txt",
+    "C:/Users/nelson/Documents/taxes 2025.pdf",
+    "C:/Users/nelson/Documents/drafts/",
+    "C:/Users/nelson/Downloads/setup.exe",
+    "C:/Users/nelson/AppData/Local/",
+    "C:/Program Files/at-home/",
+    "D:/repos/fzt/core/tree.go",
+    "D:/repos/fzt/README.md",
+    "D:/repos/fzt-picker/",
+    "D:/repos/my-homepage/index.html",
+    "D:/music/"
+   ],
+   "os": "windows",
+   "want": [
+    "a975cfb8a7e706c5",
+    "efd03b65815a7909",
+    "9fcdb338ac8bbc7e",
+    "9fcdb338ac8bbc7e",
+    "9fcdb338ac8bbc7e",
+    "9fcdb338ac8bbc7e"
+   ],
+   "screens": [
+    "b6eeca7b2647d22a",
+    "d36e62ec3787c961",
+    "f58afba1ac92f9be",
+    "f58afba1ac92f9be",
+    "f58afba1ac92f9be",
+    "f58afba1ac92f9be"
+   ]
+  },
+  {
+   "name": "picker: from the drive roots",
+   "menu": "",
+   "options": {
+    "title": " File picker",
+    "width": 70,
+    "height": 14,
+    "frontend": "picker",
+    "version": "",
+    "commands": null,
+    "border": true,
+    "header": [
+     "Name"
+    ],
+    "hidePalette": true,
+    "scopedView": true
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "right",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "right",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "n",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "l",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "tab",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "left",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "left",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "left",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "left",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "d",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "click": 3
+    },
+    {
+     "resize": [
+      30,
+      8
+     ]
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "files": [
+    "C:/Users/nelson/Documents/notes.txt",
+    "C:/Users/nelson/Documents/taxes 2025.pdf",
+    "C:/Users/nelson/Documents/drafts/",
+    "C:/Users/nelson/Downloads/setup.exe",
+    "C:/Users/nelson/AppData/Local/",
+    "C:/Program Files/at-home/",
+    "D:/repos/fzt/core/tree.go",
+    "D:/repos/fzt/README.md",
+    "D:/repos/fzt-picker/",
+    "D:/repos/my-homepage/index.html",
+    "D:/music/"
+   ],
+   "os": "windows",
+   "want": [
+    "4616cb256db7ab07",
+    "2b3af9d831d8580d",
+    "52baad895200c49b",
+    "0091804fb9e1d602",
+    "e9a84c41bd4e952e",
+    "e799693e0ce008b3",
+    "926ef3a83a4f728d",
+    "37fc477c53032691",
+    "b7966937712384f0",
+    "0272497092dd4107",
+    "a113ce5de45c7295",
+    "2ef10cf3626646e1",
+    "773d0a146a0ed221",
+    "b7966937712384f0",
+    "0091804fb9e1d602",
+    "2b3af9d831d8580d",
+    "c5c9fe44e09aaabd",
+    "65efb3503ca7c387",
+    "2d38b4b705614bf6",
+    "2d38b4b705614bf6",
+    "2d38b4b705614bf6",
+    "26ab77317015322a"
+   ],
+   "screens": [
+    "762a5ba65aa40ed5",
+    "6c8bfea6eea5c7fb",
+    "d1b4d0eb18ba12a6",
+    "fb72ee29297bf2b0",
+    "49efe3edf0fe8793",
+    "24d49cbede202652",
+    "ea7c18a29b744e80",
+    "3cae77b7cf02ba53",
+    "5ef2f45b4ddbc0ab",
+    "cf62df2813a333a2",
+    "f853021e7600516a",
+    "393c965a0ab4c058",
+    "0153c9fbee7d6937",
+    "5ef2f45b4ddbc0ab",
+    "fb72ee29297bf2b0",
+    "6c8bfea6eea5c7fb",
+    "762a5ba65aa40ed5",
+    "6290c3e802d2faa1",
+    "798e5d6d6fd0012c",
+    "798e5d6d6fd0012c",
+    "97c6209b6bb5f796",
+    "a08574cbce18c221"
+   ]
+  },
+  {
+   "name": "picker: lazy folders in the tree view",
+   "menu": "",
+   "options": {
+    "title": "fzt",
+    "width": 60,
+    "height": 16,
+    "frontend": "",
+    "version": "",
+    "commands": null,
+    "border": true,
+    "hidePalette": true,
+    "focusedDir": "D:/repos/fzt"
+   },
+   "steps": [
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "down",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "right",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "t",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "r",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "esc",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "up",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "up",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "s",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "e",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "char",
+      "char": "t",
+      "shift": false
+     }
+    },
+    {
+     "key": {
+      "key": "enter",
+      "char": "",
+      "shift": false
+     }
+    }
+   ],
+   "files": [
+    "C:/Users/nelson/Documents/notes.txt",
+    "C:/Users/nelson/Documents/taxes 2025.pdf",
+    "C:/Users/nelson/Documents/drafts/",
+    "C:/Users/nelson/Downloads/setup.exe",
+    "C:/Users/nelson/AppData/Local/",
+    "C:/Program Files/at-home/",
+    "D:/repos/fzt/core/tree.go",
+    "D:/repos/fzt/README.md",
+    "D:/repos/fzt-picker/",
+    "D:/repos/my-homepage/index.html",
+    "D:/music/"
+   ],
+   "os": "windows",
+   "want": [
+    "e19b2f67f65fbf26",
+    "5d2711e787116d52",
+    "f5337abf377ad35b",
+    "c4ff2ee0968f76fd",
+    "fe819d334c06bba1",
+    "fe819d334c06bba1",
+    "fe819d334c06bba1",
+    "fe819d334c06bba1",
+    "fe819d334c06bba1",
+    "69d101df83c972b4",
+    "d7b9c4fdf2e44e39",
+    "4fe7096cf9c49fd3",
+    "4b8188e38088aae1",
+    "927ea72f742ef590",
+    "0d866baa6b91b698",
+    "9b9e0b28bb77f85e",
+    "9b9e0b28bb77f85e",
+    "9b9e0b28bb77f85e",
+    "9b9e0b28bb77f85e",
+    "9b9e0b28bb77f85e"
+   ],
+   "screens": [
+    "0a95b340cfa55cea",
+    "5617ff01584f742e",
+    "cc49cc9be6be3842",
+    "c4ecb658ba295c10",
+    "179efd5057564c45",
+    "179efd5057564c45",
+    "179efd5057564c45",
+    "179efd5057564c45",
+    "179efd5057564c45",
+    "a151ccdc6387ffef",
+    "16ff9e1ab7dcd443",
+    "8ce3253bb3cf3fed",
+    "2b5e2d3ccb472514",
+    "7a45fa56d999e3a5",
+    "632d01cacf5cb034",
+    "712ce01c64324375",
+    "712ce01c64324375",
+    "712ce01c64324375",
+    "712ce01c64324375",
+    "712ce01c64324375"
+   ]
   }
  ]
 }

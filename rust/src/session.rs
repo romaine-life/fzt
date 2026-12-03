@@ -8,6 +8,7 @@ use crate::frame::{PromptState, UiState, VisibleRow, prompt_state, ui_state, vis
 use crate::input::{ActionResult, Key, handle_unified_key};
 use crate::keys::{click_unified_row_result, fit_rows};
 use crate::palette::{handle_command_action, inject_command_folder};
+use crate::provider::expand_to_path;
 use crate::screen::MemScreen;
 use crate::state::{Config, Item, State, new_state, rest_cursor, tree_visible_items};
 
@@ -47,6 +48,9 @@ pub fn apply_frontend_config(s: &mut State, cfg: &Config) {
     if !cfg.env_tags.is_empty() {
         s.env_tags = cfg.env_tags.clone();
     }
+    if cfg.provider.is_some() {
+        s.provider = cfg.provider.clone();
+    }
 }
 
 impl Session {
@@ -54,8 +58,16 @@ impl Session {
     /// (naming `engine_version` as fzt's version) unless the config hides it.
     pub fn new(items: Vec<Item>, cfg: Config, w: isize, h: isize, engine_version: &str) -> Session {
         let (mut state, search_cols) = new_state(items, &cfg);
+        if cfg.provider.is_some() {
+            state.provider = cfg.provider.clone();
+        }
         rest_cursor(&mut state, &cfg);
         state.top_mut().tree_offset = 0;
+        // A start path opens before the palette is added, as Go's
+        // render.NewTreeSession opens it before tui.NewTreeSession adds it.
+        if !cfg.focused_dir.is_empty() && state.provider.is_some() {
+            expand_to_path(&mut state, &cfg.focused_dir, &cfg, &search_cols);
+        }
         apply_frontend_config(&mut state, &cfg);
         inject_command_folder(&mut state, engine_version);
         Session {
