@@ -1,13 +1,17 @@
 //! fzt, the home PCs' fuzzy menu, in Rust: the engine (tiered fuzzy search
 //! over a tree, folders, tag search, checklists, the `/` key pop-up), the
-//! `:` palette, and a [`host::Session`] that takes key presses and answers
-//! with what to draw, as data.
+//! `:` palette, a [`host::Session`] that takes key presses and answers with
+//! what to draw, as data, and the renderer: the tree view drawn onto a cell
+//! screen ([`draw`], [`screen`]), a headless [`session::Session`] answering
+//! ANSI frames, and with the `terminal` feature, fzt full screen in a
+//! terminal (`terminal`).
 //!
 //! It is the Go fzt (`github.com/romaine-life/fzt`, with fzt-terminal's
-//! host session and fzt-frontend's palette) written again, for the Rust
-//! apps to build in. The two are kept identical by the shared cases in
-//! `testdata/host`, recorded from the Go side and replayed here
-//! (`tests/host_cases.rs`): a change to either is a change to both.
+//! host session and renderer and fzt-frontend's palette) written again, for
+//! the Rust apps to build in. The two are kept identical by the shared cases
+//! in `testdata/host`, frames and screens recorded from the Go side and
+//! replayed here (`tests/host_cases.rs`): a change to either is a change to
+//! both.
 //!
 //! ```
 //! use fzt::host::{KeyEvent, Options, Session};
@@ -22,6 +26,7 @@
 //! ```
 
 pub mod checklist;
+pub mod draw;
 pub mod frame;
 mod gostr;
 pub mod host;
@@ -29,9 +34,18 @@ pub mod input;
 pub mod keys;
 pub mod palette;
 pub mod scorer;
+pub mod screen;
+pub mod session;
 pub mod state;
+pub mod style;
 pub mod tags;
+#[cfg(feature = "terminal")]
+pub mod terminal;
+pub mod uniseg;
+mod uniseg_tables;
+pub mod vt;
 pub mod yaml;
 
 pub use frame::{PromptState, UiState, VisibleRow};
 pub use host::{Command, Error, Frame, KeyEvent, Options, Pick, Prompt, Session};
+pub use session::SessionFrame;

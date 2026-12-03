@@ -178,7 +178,7 @@ fn resume_typing(s: &mut State, _cfg: &Config, _sc: &[isize]) -> ActionResult {
     let ctx = s.top_mut();
     ctx.nav_mode = false;
     ctx.search_active = true;
-    s.set_title("", 5);
+    s.set_title("\u{F002}", 5);
     none()
 }
 
@@ -850,4 +850,156 @@ pub fn go_home(s: &mut State, cfg: &Config) {
     if s.edit_mode.is_empty() {
         s.set_title("⌂", 1);
     }
+}
+
+fn search_cols(cfg: &Config) -> Vec<isize> {
+    if cfg.search_cols.is_empty() {
+        cfg.nth.clone()
+    } else {
+        cfg.search_cols.clone()
+    }
+}
+
+/// The frame row of the first tree row: after the border, the search box,
+/// the command panel and the headers (Go: firstItemRow).
+pub fn first_item_row(ctx: &TreeContext, cfg: &Config) -> isize {
+    let border = isize::from(cfg.border);
+    let mut first = if cfg.hide_prompt_bar {
+        border
+    } else {
+        border + 3
+    };
+    if cfg.show_panel {
+        first += crate::state::PANEL_ROWS;
+    }
+    if !ctx.headers.is_empty() {
+        first += 2;
+    }
+    first
+}
+
+/// Where the `/` pop-up is drawn in a frame `w` wide and `h` tall: its own
+/// bordered fzt below the row it acts on, or above it when there's no room
+/// below (Go: KeyPopupBox). Renderers draw it there and clicks map through
+/// it, so the two can't disagree. (x, y, width, height), all 0 when closed.
+pub fn key_popup_box(s: &State, cfg: &Config, w: isize, h: isize) -> (isize, isize, isize, isize) {
+    if !key_popup_open(s) || s.contexts.len() < 2 {
+        return (0, 0, 0, 0);
+    }
+    let popup = s.top();
+    let mut bw = (w - 6).min(100);
+    if bw < 30 {
+        bw = w;
+    }
+    let x = (w - bw) / 2;
+    let bh = (popup.all_items.len() as isize + 5).min(h);
+    let under = &s.contexts[s.contexts.len() - 2];
+    let first = first_item_row(under, cfg);
+    let bottom = if cfg.border { h - 1 } else { h };
+    let anchor = if under.tree_cursor >= 0 {
+        first + under.tree_cursor - under.tree_offset
+    } else {
+        first - 1
+    };
+    let y = if anchor + 1 + bh <= bottom {
+        anchor + 1
+    } else if anchor - bh >= first {
+        anchor - bh
+    } else {
+        (bottom - bh).max(0)
+    };
+    (x, y, bw, bh)
+}
+
+/// How many rows the tree view needs, at most `h`: the rows above the list,
+/// a row per visible item and the border's bottom, and with the `/` pop-up
+/// open room for it under its row (Go: FitRows).
+pub fn fit_rows(s: &mut State, cfg: &Config, h: isize) -> isize {
+    let bottom = isize::from(cfg.border);
+    if !key_popup_open(s) || s.contexts.len() < 2 {
+        let need = first_item_row(s.top(), cfg) + tree_visible_items(s).len() as isize + bottom;
+        return need.min(h);
+    }
+    let popup = s.contexts.pop().expect("the pop-up");
+    let under = s.top();
+    let first = first_item_row(under, cfg);
+    let need = first + tree_visible_items(s).len() as isize + bottom;
+    let anchor = if under.tree_cursor >= 0 {
+        first + under.tree_cursor - under.tree_offset
+    } else {
+        first - 1
+    };
+    let bh = popup.all_items.len() as isize + 5;
+    s.contexts.push(popup);
+    need.max(anchor + 1 + bh + bottom).min(h)
+}
+
+/// A click while the pop-up is drawn in its box: on one of its rows it picks
+/// that row, outside it closes the pop-up.
+fn click_key_popup(s: &mut State, row: isize, cfg: &Config, h: isize) -> ActionResult {
+    let (_, y, _, bh) = key_popup_box(s, cfg, 0, h);
+    if row < y || row >= y + bh {
+        s.pop_context();
+        return none();
+    }
+    if row < y + 4 {
+        return none();
+    }
+    let vi = row - (y + 4) + s.top().tree_offset;
+    click_key_popup_row(s, vi, cfg)
+}
+
+/// A click on frame row `row` of the tree view, `h` rows tall (Go:
+/// ClickUnifiedRowResult): picks a leaf, opens or closes a folder (enters it
+/// in a scoped view), ticks a checkbox, and in the `/` pop-up picks its row.
+pub fn click_unified_row_result(s: &mut State, row: isize, cfg: &Config, h: isize) -> ActionResult {
+    if key_popup_open(s) && !cfg.hide_prompt_bar {
+        let res = click_key_popup(s, row, cfg, h);
+        return crate::checklist::with_ticks(s, cfg, res);
+    }
+    let res = click_unified_row(s, row, cfg);
+    if key_popup_open(s) {
+        let sc = search_cols(cfg);
+        let res = finish_key_popup(s, cfg, &sc, res);
+        return crate::checklist::with_ticks(s, cfg, res);
+    }
+    crate::checklist::with_ticks(s, cfg, res)
+}
+
+fn click_unified_row(s: &mut State, row: isize, cfg: &Config) -> ActionResult {
+    if !s.prompt_mode.is_empty() || s.frozen {
+        return none();
+    }
+    s.input_arrived();
+    let visible = tree_visible_items(s);
+    let item_row = row - first_item_row(s.top(), cfg);
+    if item_row < 0 {
+        return none();
+    }
+    let vi = s.top().tree_offset + item_row;
+    if vi < 0 || vi as usize >= visible.len() {
+        return none();
+    }
+    s.top_mut().tree_cursor = vi;
+    let tr = visible[vi as usize];
+    let item = tr.shown(s.top());
+    if item.has_children && s.scoped_view {
+        let sc = search_cols(cfg);
+        push_scope(s, tr.idx, cfg, &sc);
+        return none();
+    }
+    if item.has_children {
+        let ctx = s.top_mut();
+        let open = !ctx.expanded(tr.idx);
+        ctx.tree_expanded.insert(tr.idx, open);
+        if open {
+            crate::state::reveal_folder(s, tr.idx);
+        }
+        return none();
+    }
+    if crate::checklist::is_check_row(s.top(), &item) {
+        crate::checklist::toggle_tick(s, tr.idx as isize);
+        return none();
+    }
+    select(item, cfg)
 }

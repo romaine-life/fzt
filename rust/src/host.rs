@@ -4,12 +4,11 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::frame::{
-    PromptState, UiState, VisibleRow, layout, prompt_state, ui_state, visible_rows_data,
-};
-use crate::input::{Key, handle_unified_key};
-use crate::palette::{handle_command_action, inject_command_folder};
-use crate::state::{CommandItem, Config, State, new_state, rest_cursor};
+use crate::frame::{PromptState, UiState, VisibleRow};
+use crate::input::Key;
+use crate::palette::handle_command_action;
+use crate::session::{Session as View, SessionFrame};
+use crate::state::{CommandItem, Config, Item};
 use crate::yaml::load_yaml_from_str;
 
 /// The fzt version the `:` palette's `version` row names: the release tag
@@ -30,6 +29,36 @@ pub struct Options {
     /// The app's own commands, listed first in the `:` palette.
     #[serde(deserialize_with = "crate::frame::empty_if_nil")]
     pub commands: Vec<Command>,
+    /// Drawn in a border, with the title on it.
+    #[serde(skip_serializing_if = "is_false")]
+    pub border: bool,
+    /// Where the title sits on the border: "left" (the default), "center" or
+    /// "right".
+    #[serde(rename = "titlePos", skip_serializing_if = "String::is_empty")]
+    pub title_pos: String,
+    /// Shown on the border's top left.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub label: String,
+    /// Column headers over the rows: the name column's, then the
+    /// description's.
+    #[serde(
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "crate::frame::empty_if_nil"
+    )]
+    pub header: Vec<String>,
+    /// No `:` palette.
+    #[serde(rename = "hidePalette", skip_serializing_if = "is_false")]
+    pub hide_palette: bool,
+    /// No search box: the app draws the query in its own.
+    #[serde(rename = "hidePromptBar", skip_serializing_if = "is_false")]
+    pub hide_prompt_bar: bool,
+    /// Drawn only as tall as the view needs.
+    #[serde(rename = "fitHeight", skip_serializing_if = "is_false")]
+    pub fit_height: bool,
+}
+
+fn is_false(b: &bool) -> bool {
+    !b
 }
 
 /// An app command in the `:` palette: picking it answers a `command` pick
@@ -123,10 +152,7 @@ impl std::error::Error for Error {}
 /// One open menu.
 #[derive(Clone, Debug)]
 pub struct Session {
-    state: State,
-    cfg: Config,
-    search_cols: Vec<isize>,
-    height: isize,
+    view: View,
 }
 
 impl Session {
@@ -143,91 +169,108 @@ impl Session {
         opts: &Options,
         engine_version: &str,
     ) -> Result<(Self, Frame), Error> {
-        let items = load_yaml_from_str(menu).map_err(|e| Error(format!("loading menu: {e}")))?;
+        let mut items =
+            load_yaml_from_str(menu).map_err(|e| Error(format!("loading menu: {e}")))?;
+        let mut header_lines = 0;
+        if !opts.header.is_empty() {
+            items.insert(
+                0,
+                Item {
+                    fields: opts.header.clone(),
+                    depth: -1,
+                    ..Default::default()
+                },
+            );
+            header_lines = 1;
+        }
         let cfg = Config {
             tiered: true,
             depth_penalty: 5,
             title: opts.title.clone(),
+            title_pos: opts.title_pos.clone(),
+            label: opts.label.clone(),
+            border: opts.border,
+            header_lines,
+            hide_palette: opts.hide_palette,
+            hide_prompt_bar: opts.hide_prompt_bar,
+            fit_height: opts.fit_height,
+            frontend_name: opts.frontend.clone(),
+            frontend_version: opts.version.clone(),
+            frontend_commands: opts
+                .commands
+                .iter()
+                .map(|c| CommandItem {
+                    name: c.name.clone(),
+                    description: c.description.clone(),
+                    action: c.action.clone(),
+                    children: Vec::new(),
+                })
+                .collect(),
+            env_tags: vec!["host".into()],
             ..Default::default()
         };
-        let (mut state, search_cols) = new_state(items, &cfg);
-        rest_cursor(&mut state, &cfg);
-        state.top_mut().tree_offset = 0;
-        if !opts.frontend.is_empty() {
-            state.frontend_name = opts.frontend.clone();
-        }
-        if !opts.version.is_empty() {
-            state.frontend_version = opts.version.clone();
-        }
-        state.frontend_commands = opts
-            .commands
-            .iter()
-            .map(|c| CommandItem {
-                name: c.name.clone(),
-                description: c.description.clone(),
-                action: c.action.clone(),
-                children: Vec::new(),
-            })
-            .collect();
-        state.env_tags = vec!["host".into()];
-        inject_command_folder(&mut state, engine_version);
-        let mut session = Session {
-            state,
+        let view = View::new(
+            items,
             cfg,
-            search_cols,
-            height: opts.height as isize,
-        };
+            opts.width as isize,
+            opts.height as isize,
+            engine_version,
+        );
+        let mut session = Session { view };
         let frame = session.frame();
         Ok((session, frame))
     }
 
     /// What to draw now.
     pub fn frame(&mut self) -> Frame {
-        self.render();
+        self.view.render();
         self.build(None)
     }
 
     /// Lays the menu out again for a new size.
-    pub fn resize(&mut self, _width: u16, height: u16) -> Frame {
-        self.height = height as isize;
-        self.render();
+    pub fn resize(&mut self, width: u16, height: u16) -> Frame {
+        self.view.resize(width as isize, height as isize);
         self.build(None)
     }
 
     /// Handles a key press.
     pub fn key(&mut self, ev: &KeyEvent) -> Result<Frame, Error> {
         let (key, ch) = engine_key(ev)?;
-        let res = handle_unified_key(
-            &mut self.state,
-            key,
-            ch,
-            ev.shift,
-            &self.cfg,
-            &self.search_cols,
-        );
-        self.render();
+        let (_, res) = self.view.handle_key(key, ch, ev.shift);
         let pick = self.pick(res);
         Ok(self.build(pick))
+    }
+
+    /// Handles a click on row `row` of the drawn frame.
+    pub fn click(&mut self, row: isize) -> Frame {
+        let (_, res) = self.view.click_row(row);
+        let pick = self.pick(res);
+        self.build(pick)
     }
 
     /// Switches the text box to free text, for the entry just picked.
     pub fn prompt(&mut self, p: &Prompt) -> Frame {
         let icon = p.icon.chars().next();
-        self.state
+        self.view
+            .state_mut()
             .enter_prompt_mode(&p.mode, &p.action, icon, &p.placeholder);
-        self.render();
+        self.view.render();
         self.build(None)
     }
 
-    fn render(&mut self) {
-        layout(&mut self.state, &self.cfg, self.height);
+    /// Draws the menu as a terminal shows it, with the title's flash left
+    /// out: the screen the shared cases hold to the Go fzt's.
+    #[doc(hidden)]
+    pub fn screen(&mut self) -> SessionFrame {
+        self.view.state_mut().pulse_until = 0;
+        self.view.render()
     }
 
     fn build(&self, result: Option<Pick>) -> Frame {
         Frame {
-            rows: visible_rows_data(&self.state),
-            prompt: prompt_state(&self.state),
-            ui: ui_state(&self.state, &self.cfg),
+            rows: self.view.visible_rows(),
+            prompt: self.view.prompt_state(),
+            ui: self.view.ui_state(),
             result,
         }
     }
@@ -257,7 +300,7 @@ impl Session {
         {
             let name = item.fields.first().cloned().unwrap_or_default();
             if item.palette {
-                let action = handle_command_action(&mut self.state, item);
+                let action = handle_command_action(self.view.state_mut(), item);
                 if action.is_empty() {
                     return None;
                 }

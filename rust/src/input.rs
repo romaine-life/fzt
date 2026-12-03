@@ -32,6 +32,9 @@ pub enum Key {
     PgDn,
     CtrlC,
     CtrlU,
+    /// A key fzt doesn't bind (a function key, Insert, another Ctrl key):
+    /// it does nothing, but counts as input, as in the Go fzt.
+    Other,
 }
 
 /// What a key or click did: an action ("select:…", "cancel", "prompt:…")

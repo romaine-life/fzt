@@ -46,6 +46,11 @@ pub struct Item {
     pub keys: Option<Vec<String>>,
     /// One of the `:` palette's own rows.
     pub palette: bool,
+    /// A leaf drawn with the folder icon (a directory in a flat list).
+    pub is_dir: bool,
+    /// What the item stands for beyond its name, such as a file's full path
+    /// (fzt-picker's provider sets it).
+    pub original: String,
 }
 
 impl Item {
@@ -122,6 +127,9 @@ pub struct TreeContext {
     pub(crate) tab_at: isize,
     pub(crate) key_actions: Vec<KeyAction>,
     pub(crate) key_for: String,
+    /// The column headers (Config::header_lines leading items), drawn over
+    /// the rows and never searched.
+    pub headers: Vec<Item>,
 }
 
 impl TreeContext {
@@ -180,6 +188,21 @@ pub struct Config {
     pub folders_only: bool,
     pub scoped_view: bool,
     pub tag_mode: bool,
+    /// How many leading items are column headers, not rows.
+    pub header_lines: usize,
+    /// Drawn with no `:` palette (Go: Config.HidePalette, which the renderer
+    /// copies to the state).
+    pub hide_palette: bool,
+    /// The app's name, version and commands in the `:` palette.
+    pub frontend_name: String,
+    pub frontend_version: String,
+    pub frontend_commands: Vec<CommandItem>,
+    /// What the app runs on ("terminal", "browser", "host"): palette rows
+    /// that name another are left out.
+    pub env_tags: Vec<String>,
+    /// The tree view is drawn only as tall as it needs (FitRows), for a host
+    /// placing the box by its bottom row.
+    pub fit_height: bool,
 }
 
 /// The context stack and what applies across it.
@@ -212,6 +235,60 @@ pub struct State {
     pub prompt_query: Vec<char>,
     pub prompt_cursor: isize,
     pub prompt_selected: isize,
+    /// Until when (unix milliseconds) the title flashes, after it was set again
+    /// to what it already said.
+    pub pulse_until: i64,
+    /// An icon at the border's top right: a newer menu on the server, or `!`
+    /// when the check failed.
+    pub sync_icon: String,
+    /// When the next sync check is due (unix seconds), for the title's countdown.
+    pub sync_next_check: i64,
+    /// The latest command result a long-lived app shows above the search box.
+    pub panel: Panel,
+    /// Rows (by path) whose last run printed more than the panel holds.
+    pub overruns: HashMap<String, bool>,
+}
+
+/// How long a title flash lasts.
+pub const PULSE_DURATION_MS: i64 = 350;
+
+/// How many lines of a result the command panel holds, and its height with
+/// its border.
+pub const PANEL_LINES: usize = 3;
+pub const PANEL_ROWS: isize = PANEL_LINES as isize + 2;
+
+/// Panel styles, as the title's colours.
+pub const PANEL_RUNNING: i32 = 3;
+pub const PANEL_OK: i32 = 1;
+pub const PANEL_FAILED: i32 = 2;
+
+/// The latest command result (Go: core.Panel).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Panel {
+    pub lines: Vec<String>,
+    pub style: i32,
+    /// The command printed more than PANEL_LINES lines.
+    pub clipped: bool,
+}
+
+/// Now, in unix milliseconds. A bare WebAssembly build has no clock of its
+/// own, so the page gives it one: the module imports `env.fzt_now_ms`
+/// (fzt-browser's loader passes `Date.now`).
+pub fn now_millis() -> i64 {
+    #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+    {
+        #[link(wasm_import_module = "env")]
+        unsafe extern "C" {
+            fn fzt_now_ms() -> f64;
+        }
+        unsafe { fzt_now_ms() as i64 }
+    }
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+    {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis() as i64)
+    }
 }
 
 impl State {
@@ -223,8 +300,11 @@ impl State {
         self.contexts.last_mut().expect("a context")
     }
 
-    /// A title message (unseen in a frame; kept as the Go fzt keeps it).
+    /// A title message. Set again to what it already says, the title flashes.
     pub fn set_title(&mut self, msg: &str, style: i32) {
+        if self.title_override == msg && self.title_style == style {
+            self.pulse_until = now_millis() + PULSE_DURATION_MS;
+        }
         self.title_override = msg.to_string();
         self.title_style = style;
         self.sync_timer_shown = false;
@@ -236,6 +316,81 @@ impl State {
         self.title_style = 0;
         self.sync_timer_shown = false;
         self.title_until_key = false;
+    }
+
+    /// Whether the title is in its flash.
+    pub fn is_pulsing(&self) -> bool {
+        now_millis() < self.pulse_until
+    }
+
+    /// A title message until the next key or click.
+    pub fn set_notice(&mut self, msg: &str, style: i32) {
+        self.set_title(msg, style);
+        self.title_until_key = true;
+    }
+
+    /// Fills the open text box with text to edit, its first `selected`
+    /// characters selected and the cursor after them.
+    pub fn set_prompt_text(&mut self, text: &str, selected: isize) {
+        self.prompt_query = text.chars().collect();
+        self.prompt_selected = selected.clamp(0, self.prompt_query.len() as isize);
+        self.prompt_cursor = self.prompt_selected;
+    }
+
+    /// Shows a command's result, its first PANEL_LINES non-empty lines.
+    pub fn set_panel(&mut self, text: &str, style: i32) {
+        let mut lines: Vec<String> = text
+            .lines()
+            .map(|l| {
+                l.trim_end_matches([' ', char::from(9), char::from(13)])
+                    .to_string()
+            })
+            .filter(|l| !l.is_empty())
+            .collect();
+        let clipped = lines.len() > PANEL_LINES;
+        lines.truncate(PANEL_LINES);
+        self.panel = Panel {
+            lines,
+            style,
+            clipped,
+        };
+    }
+
+    /// A line saying what the state is, for the states inspector's title.
+    pub fn describe(&self) -> String {
+        let ctx = self.top();
+        let mut parts = vec![format!(
+            "ctx={}",
+            if ctx.kind == ContextKind::Command {
+                "palette"
+            } else {
+                "normal"
+            }
+        )];
+        if !ctx.scope.is_empty() {
+            parts.push(format!("scope={}", ctx.scope.len()));
+        }
+        let mode = if ctx.search_active {
+            "search"
+        } else if ctx.nav_mode {
+            "nav"
+        } else {
+            "tree"
+        };
+        parts.push(format!("mode={mode}"));
+        if !ctx.query.is_empty() {
+            parts.push(format!("query=\"{}\"", ctx.query_string()));
+        }
+        if !self.edit_mode.is_empty() {
+            parts.push(format!("edit={}", self.edit_mode));
+        }
+        if self.dirty {
+            parts.push("dirty".into());
+        }
+        if !self.last_action_preview.is_empty() {
+            parts.push(format!("last={}", self.last_action_preview));
+        }
+        parts.join(" ")
     }
 
     pub(crate) fn input_arrived(&mut self) {
@@ -308,7 +463,12 @@ impl TreeRow {
 }
 
 /// The initial state for `items`, and the resolved search columns.
-pub fn new_state(items: Vec<Item>, cfg: &Config) -> (State, Vec<isize>) {
+pub fn new_state(mut items: Vec<Item>, cfg: &Config) -> (State, Vec<isize>) {
+    let mut headers = Vec::new();
+    if cfg.header_lines > 0 && cfg.header_lines <= items.len() {
+        let data = items.split_off(cfg.header_lines);
+        headers = std::mem::replace(&mut items, data);
+    }
     let root = if cfg.tiered {
         root_items_of(&items)
     } else {
@@ -323,6 +483,7 @@ pub fn new_state(items: Vec<Item>, cfg: &Config) -> (State, Vec<isize>) {
             ..Default::default()
         }],
         kind: ContextKind::Normal,
+        headers,
         ..Default::default()
     };
     let mut s = State {

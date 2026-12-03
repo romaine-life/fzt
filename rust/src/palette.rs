@@ -288,10 +288,15 @@ pub fn handle_command_action(s: &mut State, item: &Item) -> String {
             return String::new();
         }
         "add-after" | "add-folder" | "rename" | "delete" | "inspect" => {
-            s.edit_mode = match action.as_str() {
-                "rename" => "inspect".into(),
-                other => other.into(),
+            let (mode, title) = match action.as_str() {
+                "add-after" => ("add-after", "add after: navigate, Shift+Enter to place"),
+                "add-folder" => ("add-folder", "add folder: navigate, Shift+Enter to place"),
+                "rename" => ("inspect", "edit: navigate to item, Shift+Enter"),
+                "delete" => ("delete", "delete: navigate to item, Shift+Enter"),
+                _ => ("inspect", "inspect: navigate to item, Shift+Enter"),
             };
+            s.edit_mode = mode.into();
+            s.set_title(title, 0);
             return String::new();
         }
         "update" => return "update".into(),

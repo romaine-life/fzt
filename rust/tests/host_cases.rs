@@ -24,6 +24,10 @@ struct Case {
     #[serde(default, deserialize_with = "fzt::frame::empty_if_nil")]
     steps: Vec<Step>,
     want: Vec<String>,
+    /// The screen drawn with each answer; none in a file recorded before
+    /// the renderer was shared.
+    #[serde(default)]
+    screens: Vec<String>,
 }
 
 #[derive(Deserialize, Debug)]
@@ -31,6 +35,7 @@ struct Step {
     key: Option<KeyEvent>,
     resize: Option<(u16, u16)>,
     prompt: Option<Prompt>,
+    click: Option<isize>,
 }
 
 /// A frame's JSON as Go's encoding/json writes it: struct order, and `<`,
@@ -71,9 +76,20 @@ fn hash(json: &str) -> String {
     sum[..8].iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// The screen the session draws now, its title's flash left out, as the Go
+/// side hashes it: "<cursor x> <cursor y>" and a newline, then the ANSI text.
+fn screen(session: &mut Session, dump: bool) -> (String, String) {
+    let f = session.screen();
+    let text = format!("{} {}\n{}", f.cursor_x, f.cursor_y, f.ansi);
+    (hash(&text), if dump { text } else { String::new() })
+}
+
+type Answers = Vec<(String, String)>;
+
 /// Plays a case, answering as the Go side records: a hash per frame, or
-/// "error". With `dump`, each frame's JSON too.
-fn play(case: &Case, version: &str, dump: bool) -> Vec<(String, String)> {
+/// "error", and a hash per screen. With `dump`, each frame's JSON and each
+/// screen's text too.
+fn play(case: &Case, version: &str, dump: bool) -> (Answers, Answers) {
     let answer = |f: Frame| {
         let json = go_json(&f);
         (hash(&json), if dump { json } else { String::new() })
@@ -81,9 +97,10 @@ fn play(case: &Case, version: &str, dump: bool) -> Vec<(String, String)> {
     let refused = || ("error".to_string(), String::new());
     let Ok((mut session, first)) = Session::open_versioned(&case.menu, &case.options, version)
     else {
-        return vec![refused()];
+        return (vec![refused()], vec![refused()]);
     };
     let mut out = vec![answer(first)];
+    let mut screens = vec![screen(&mut session, dump)];
     for step in &case.steps {
         if let Some(key) = &step.key {
             out.push(session.key(key).map_or_else(|_| refused(), answer));
@@ -91,9 +108,14 @@ fn play(case: &Case, version: &str, dump: bool) -> Vec<(String, String)> {
             out.push(answer(session.resize(w, h)));
         } else if let Some(p) = &step.prompt {
             out.push(answer(session.prompt(p)));
+        } else if let Some(row) = step.click {
+            out.push(answer(session.click(row)));
+        } else {
+            continue;
         }
+        screens.push(screen(&mut session, dump));
     }
-    out
+    (out, screens)
 }
 
 fn replay(path: PathBuf) -> Vec<String> {
@@ -103,13 +125,38 @@ fn replay(path: PathBuf) -> Vec<String> {
     assert!(!suite.cases.is_empty(), "{} has no cases", path.display());
     let mut failures = Vec::new();
     for case in &suite.cases {
-        let got = play(case, &suite.engine_version, false);
+        let (got, screens) = play(case, &suite.engine_version, false);
         let differs =
             got.len() != case.want.len() || got.iter().zip(&case.want).any(|(g, w)| g.0 != *w);
+        let screen_differs = !case.screens.is_empty()
+            && (screens.len() != case.screens.len()
+                || screens.iter().zip(&case.screens).any(|(g, w)| g.0 != *w));
+        if !differs && screen_differs {
+            let (_, dumped) = play(case, &suite.engine_version, true);
+            let i = dumped
+                .iter()
+                .zip(&case.screens)
+                .position(|(g, w)| g.0 != *w)
+                .unwrap_or(dumped.len().min(case.screens.len()));
+            let step = if i == 0 {
+                "opening".to_string()
+            } else {
+                format!("step {i} {:?}", case.steps.get(i - 1))
+            };
+            failures.push(format!(
+                "{}: {:?}, {step}: drew screen {}, recorded {}\n  the Rust screen:\n{}",
+                path.display(),
+                case.name,
+                dumped.get(i).map_or("nothing", |d| d.0.as_str()),
+                case.screens.get(i).map_or("nothing", String::as_str),
+                dumped.get(i).map_or("", |d| d.1.as_str()),
+            ));
+            continue;
+        }
         if !differs {
             continue;
         }
-        let dumped = play(case, &suite.engine_version, true);
+        let (dumped, _) = play(case, &suite.engine_version, true);
         let i = dumped
             .iter()
             .zip(&case.want)
