@@ -535,46 +535,44 @@ pub fn root_items_of(items: &[Item]) -> Vec<usize> {
     (0..items.len()).filter(|&i| items[i].depth == 0).collect()
 }
 
-/// Everything under `parent` (everything with -1), depth first.
+/// Everything under `parent` (everything, for -1), in the menu's order
+/// (Go: DescendantsOf).
 pub fn descendants_of(all: &[Item], parent: isize) -> Vec<usize> {
-    if parent < 0 {
-        return (0..all.len()).collect();
-    }
-    fn collect(all: &[Item], idx: usize, out: &mut Vec<usize>) {
-        for &c in &all[idx].children {
-            if c < all.len() {
-                out.push(c);
-                collect(all, c, out);
-            }
-        }
-    }
-    let mut out = Vec::new();
-    collect(all, parent as usize, &mut out);
-    out
+    descendants_of_depth(all, parent, -1)
 }
 
-/// What is under `parent`, at most `max_depth` levels down.
+/// What is under `parent`, at most `max_depth` levels down (no limit when
+/// negative), in the menu's order: a row, then what is under it. From the
+/// root that is each top-level row as stored, then its folder's rows, so a
+/// folder a provider filled after the menu opened, whose rows are stored
+/// last, is still searched in its place and a tie goes to the row higher in
+/// the menu (Go: DescendantsOfDepth, FT-19).
 pub fn descendants_of_depth(all: &[Item], parent: isize, max_depth: isize) -> Vec<usize> {
-    if parent < 0 {
-        return (0..all.len())
-            .filter(|&i| all[i].depth < max_depth)
-            .collect();
-    }
     fn collect(all: &[Item], idx: usize, depth: isize, max: isize, out: &mut Vec<usize>) {
-        if depth > max {
-            return;
-        }
         for &c in &all[idx].children {
             if c < all.len() {
                 out.push(c);
-                if depth < max {
+                if max < 0 || depth < max {
                     collect(all, c, depth + 1, max, out);
                 }
             }
         }
     }
     let mut out = Vec::new();
-    collect(all, parent as usize, 1, max_depth, &mut out);
+    if parent >= 0 {
+        collect(all, parent as usize, 1, max_depth, &mut out);
+        return out;
+    }
+    for (i, item) in all.iter().enumerate() {
+        // A top-level row is the first level, what is under it the second.
+        if item.depth != 0 || max_depth == 0 {
+            continue;
+        }
+        out.push(i);
+        if !(0..=1).contains(&max_depth) {
+            collect(all, i, 2, max_depth, &mut out);
+        }
+    }
     out
 }
 

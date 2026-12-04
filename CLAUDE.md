@@ -65,7 +65,7 @@ Go's string rules the results depend on (case folding, simple case mapping, `IsS
 
 ## Scoring Architecture
 
-Scoring uses a `TieredScore` struct with three levels compared lexicographically (name first, then desc, then ancestor). Any name match always outranks any description match, which always outranks any ancestor match. No magic multipliers -- tier ordering is enforced by `TieredScore.Less()` comparison logic. Items whose scores are equal on all three tiers go to the shallower one, then keep list order, so a top-level folder beats an equally matching item inside another folder.
+Scoring uses a `TieredScore` struct with three levels compared lexicographically (name first, then desc, then ancestor). Any name match always outranks any description match, which always outranks any ancestor match. No magic multipliers -- tier ordering is enforced by `TieredScore.Less()` comparison logic. Items whose scores are equal on all three tiers go to the shallower one, then keep the menu's order (a row, then what is under it, as the tree shows them), so a top-level folder beats an equally matching item inside another folder and a row higher in the menu beats an equal one lower down. The menu's order is the tree's, not the order rows are stored in: a folder a provider filled after the menu opened has its rows stored last but searched in its place (`DescendantsOfDepth`, FT-19).
 
 ### Match tiers (highest to lowest)
 
@@ -109,7 +109,7 @@ Tree state lives in `core/`. `State` holds a stack of `TreeContext` values, each
 
 - **Scope**: Entering a folder pushes a `ScopeLevel` that saves query/cursor/offset. `PopScope` restores state and conditionally collapses the folder. In the tree view (not `ScopedView`), `PushScope` leaves the cursor on the folder's first entry (on the folder when it is empty) and sets `TreeReveal` with `TreeRevealRow` on the folder's row, so the renderer places the folder two rows below the search box with its first entry under it. After a search, `TreeRevealRow` is the cursor's row.
 - **Context stack**: `State.Contexts` is a stack of `TreeContext` values. Index 0 = primary dataset. The command palette pushes a second context on top with its own items, query, and scope. `PushContext`/`PopContext` manage the stack. `TopCtx()` always returns the active context.
-- **Provider**: `TreeProvider` interface enables lazy-loading. When `PushScope` encounters a folder with no loaded children and a provider is set, it calls `LoadChildren` to splice items dynamically.
+- **Provider**: `TreeProvider` interface enables lazy-loading. When `PushScope` encounters a folder with no loaded children and a provider is set, it calls `LoadChildren` to splice items dynamically. A `VolatileProvider`'s folder is read again on every entry. A `SearchedProvider` names folders (`SearchedFolders`) a search from above them finds before anyone opens them: fzt-terminal's menu loop (and the Rust `terminal`) loads them on goroutines of their own each time a search starts at the top, and `FillFolder` puts the rows in, replacing the last ones, and runs the search on screen again (the cursor following the top match, or staying on its row in normal mode). A folder the person is in, or whose row holds the normal-mode cursor, keeps its rows. fzt-automate's open-windows folder is the one (FT-19).
 - **Filtering**: `FilterItems` applies the current query to the search pool. In tiered mode, searches all descendants (optionally depth-limited via `SearchDepth`) with ancestor name inheritance. Results are sorted by `TieredScore.Less()`.
 - **Auto-expansion**: `UpdateQueryExpansion` sets `QueryExpanded` flags to reveal the top match. `SyncTreeCursorToTopMatch` positions the cursor on it.
 - **Rest**: with nothing typed, the cursor rests on the first row (`RestCursor`; a flat list's `Index` 0), so Enter at once acts on it. A scoped folder picker rests on nothing: Enter there picks the folder you are in.
@@ -154,6 +154,10 @@ All in `core/input.go`:
 - `gopkg.in/yaml.v3` -- YAML tree loading.
 
 ## Change Log
+
+### 2026-12-03 (search finds folders no one opened, and ties keep the menu's order)
+
+- A search's tie went to the row stored first, not the row higher in the menu: a folder a provider filled after the menu opened has its rows stored last, so they lost every tie wherever the folder sat. The search walks the menu's own order now (`DescendantsOf`/`DescendantsOfDepth` from the top, `descendants_of`/`descendants_of_depth` in Rust), the same for a menu loaded from YAML. `SearchedProvider` and `FillFolder` (`fill_folder`, `TreeProvider::searched_folders` in Rust) let a menu search a provider's folder before it is opened, listed afresh as each search starts; the Rust `terminal` loop does that loading as fzt-terminal's does. Nelson's at menu keeps alt-tab above `open` so typing a program's name switches to its window rather than starting it again; until now the windows weren't searched until alt-tab was opened. OpenProject FT-19.
 
 ### 2026-12-03 (cells measured by the uniseg crate)
 

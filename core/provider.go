@@ -87,3 +87,14 @@ func (p *DirProvider) LoadChildren(parentPath string) []Item {
 
 	return append(dirs, files...)
 }
+
+// SearchedProvider is a TreeProvider some of whose folders a search from above
+// them finds before anyone opens them: the open windows, so typing a program's
+// name at the top of a menu finds its window (FT-19). A menu loads these
+// folders in the background as a search starts and hands the rows to
+// FillFolder, so they are never older than the search.
+type SearchedProvider interface {
+	TreeProvider
+	// SearchedFolders lists those folders by path (ItemFullPath).
+	SearchedFolders() []string
+}

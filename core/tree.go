@@ -410,56 +410,45 @@ func RootItemsOf(items []Item) []Item {
 	return out
 }
 
-// DescendantsOf returns all items under a given parent (or all items if parentIdx is -1).
+// DescendantsOf returns all items under a given parent (or all items if
+// parentIdx is -1), in the menu's order.
 func DescendantsOf(allItems []Item, parentIdx int) []Item {
-	var out []Item
-	if parentIdx < 0 {
-		for i := range allItems {
-			out = append(out, at(allItems, i))
-		}
-		return out
-	}
-	var collect func(idx int)
-	collect = func(idx int) {
-		for _, childIdx := range allItems[idx].Children {
-			if childIdx < len(allItems) {
-				out = append(out, at(allItems, childIdx))
-				collect(childIdx)
-			}
-		}
-	}
-	collect(parentIdx)
-	return out
+	return DescendantsOfDepth(allItems, parentIdx, -1)
 }
 
-// DescendantsOfDepth returns items under parentIdx, limited to maxDepth levels.
+// DescendantsOfDepth returns items under parentIdx, limited to maxDepth
+// levels (none when maxDepth is negative), in the menu's order: a row, then
+// what is under it. From the root that is each top-level row as stored, then
+// its folder's rows. A folder a provider filled after the menu opened has its
+// rows stored last, but they are listed in their folder, so a search's tie goes
+// to the row higher in the menu wherever its rows are stored (FT-19).
 func DescendantsOfDepth(allItems []Item, parentIdx int, maxDepth int) []Item {
-	if parentIdx < 0 {
-		// From root: collect items within maxDepth levels
-		var out []Item
-		for i, item := range allItems {
-			if item.Depth < maxDepth {
-				out = append(out, at(allItems, i))
-			}
-		}
-		return out
-	}
 	var out []Item
 	var collect func(idx int, depth int)
 	collect = func(idx int, depth int) {
-		if depth > maxDepth {
-			return
-		}
 		for _, childIdx := range allItems[idx].Children {
 			if childIdx < len(allItems) {
 				out = append(out, at(allItems, childIdx))
-				if depth < maxDepth {
+				if maxDepth < 0 || depth < maxDepth {
 					collect(childIdx, depth+1)
 				}
 			}
 		}
 	}
-	collect(parentIdx, 1)
+	if parentIdx >= 0 {
+		collect(parentIdx, 1)
+		return out
+	}
+	for i, item := range allItems {
+		// A top-level row is the first level, what is under it the second.
+		if item.Depth != 0 || maxDepth == 0 {
+			continue
+		}
+		out = append(out, at(allItems, i))
+		if maxDepth < 0 || maxDepth > 1 {
+			collect(i, 2)
+		}
+	}
 	return out
 }
 

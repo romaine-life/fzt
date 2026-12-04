@@ -10,7 +10,10 @@ use std::fmt;
 use std::sync::Arc;
 
 use crate::gostr::equal_fold;
-use crate::state::{Config, Item, State, TreeContext, push_scope, root_items_of};
+use crate::state::{
+    Config, Item, State, TreeContext, filter_items, push_scope, root_items_of,
+    sync_tree_cursor_to_top_match, tree_visible_items, update_query_expansion,
+};
 
 /// Loads a folder's children on demand (Go: core.TreeProvider and
 /// core.VolatileProvider).
@@ -24,6 +27,15 @@ pub trait TreeProvider: Send + Sync {
     /// windows): such a folder is read again every time it is entered.
     fn volatile(&self, _parent_path: &str) -> bool {
         false
+    }
+
+    /// The folders, by path, a search from above them finds before anyone
+    /// opens them: the open windows, so typing a program's name at the top of
+    /// a menu finds its window. A menu loads them in the background as a
+    /// search starts and hands the rows to [`fill_folder`], so they are never
+    /// older than the search (Go: core.SearchedProvider, FT-19).
+    fn searched_folders(&self) -> Vec<String> {
+        Vec::new()
     }
 }
 
@@ -194,6 +206,89 @@ fn drop_tree(ctx: &mut TreeContext, idx: usize) {
     for c in children {
         drop_tree(ctx, c);
     }
+}
+
+/// Gives the folder at `path` (as [`item_full_path`] builds it, in the
+/// menu's own tree) rows a provider loaded while no one had it open
+/// ([`TreeProvider::searched_folders`]), in place of any it had, so a search
+/// from above it finds them. The search on screen runs again: in search mode
+/// the cursor follows the top match, as after a key; in normal mode it stays
+/// on its row.
+///
+/// A folder the person is in, or whose row holds the normal-mode cursor,
+/// keeps its rows, since they are what is on screen, and so does a path the
+/// menu has no folder at: false then (Go: FillFolder).
+pub fn fill_folder(
+    s: &mut State,
+    path: &str,
+    rows: Vec<Item>,
+    cfg: &Config,
+    search_cols: &[isize],
+) -> bool {
+    let Some(idx) = folder_at(&s.contexts[0], path) else {
+        return false;
+    };
+    let ctx = &s.contexts[0];
+    if ctx
+        .scope
+        .iter()
+        .any(|l| l.parent_idx >= 0 && is_under(&ctx.all_items, l.parent_idx, idx))
+    {
+        return false;
+    }
+    let top = s.contexts.len() == 1;
+    let mut cursor: Option<usize> = None;
+    if top && s.contexts[0].nav_mode {
+        let visible = tree_visible_items(s);
+        let tc = s.contexts[0].tree_cursor;
+        if tc >= 0 && (tc as usize) < visible.len() {
+            let c = visible[tc as usize].idx;
+            if c != idx && is_under(&s.contexts[0].all_items, c as isize, idx) {
+                return false;
+            }
+            cursor = Some(c);
+        }
+    }
+
+    let ctx = &mut s.contexts[0];
+    let children = std::mem::take(&mut ctx.all_items[idx].children);
+    for c in children {
+        drop_tree(ctx, c);
+    }
+    splice_children(ctx, idx, rows);
+
+    if !top || ctx.query.is_empty() {
+        return true;
+    }
+    filter_items(s, cfg, search_cols);
+    let Some(c) = cursor else {
+        update_query_expansion(s);
+        sync_tree_cursor_to_top_match(s);
+        return true;
+    };
+    if let Some(vi) = tree_visible_items(s).iter().position(|r| r.idx == c) {
+        s.contexts[0].tree_cursor = vi as isize;
+    }
+    true
+}
+
+/// The row at `path` that holds rows (Go: folderAt).
+fn folder_at(ctx: &TreeContext, path: &str) -> Option<usize> {
+    (0..ctx.all_items.len()).find(|&i| {
+        let item = &ctx.all_items[i];
+        item.has_children && !item.dropped && item_full_path(ctx, i as isize) == path
+    })
+}
+
+/// Whether the row at `idx` is the row at `ancestor` or under it (Go: isUnder).
+fn is_under(all: &[Item], mut idx: isize, ancestor: usize) -> bool {
+    while idx >= 0 && (idx as usize) < all.len() {
+        if idx as usize == ancestor {
+            return true;
+        }
+        idx = all[idx as usize].parent_idx;
+    }
+    false
 }
 
 /// What entering a folder loads first (Go: PushScope's provider half): a

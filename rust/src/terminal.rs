@@ -10,10 +10,11 @@
 //! and the palette's `update` command, which self-updated a Go binary from
 //! GitHub, comes back to the app as a "command" pick.
 
+use std::collections::HashSet;
 use std::io::{self, Write};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
@@ -29,7 +30,7 @@ use crate::draw::draw_unified;
 use crate::input::{ActionResult, Key, handle_unified_key};
 use crate::keys::{click_unified_row_result, go_home, key_popup_open};
 use crate::palette::inject_command_folder;
-use crate::provider::enter_configured_folder;
+use crate::provider::{enter_configured_folder, fill_folder};
 use crate::screen::{Canvas, MemScreen};
 use crate::session::{INPUT_MODE, apply_frontend_config, process_action};
 use crate::state::{Config, Item, State, new_state, rest_cursor};
@@ -79,6 +80,9 @@ enum Ev {
     Resize,
     Tick,
     Live(LiveEvent),
+    /// A searched folder's rows, loaded in the background as a search
+    /// started (FT-19).
+    Fill(String, Vec<Item>),
 }
 
 /// Changes a [`run_loop`] menu from any thread. Each call is queued to the
@@ -141,7 +145,7 @@ pub fn run(items: Vec<Item>, cfg: Config, engine_version: &str) -> io::Result<Pi
     let (tx, rx) = mpsc::channel();
     let _screen = TermScreen::start(tx.clone())?;
     let mut ended = Pick::default();
-    session_loop(&rx, items, cfg, engine_version, None, &mut |p| {
+    session_loop(&rx, &tx, items, cfg, engine_version, None, &mut |p| {
         ended = p;
         true
     })?;
@@ -161,12 +165,20 @@ pub fn run_loop(
 ) -> io::Result<()> {
     let (tx, rx) = mpsc::channel();
     let _screen = TermScreen::start(tx.clone())?;
-    let live = Live { tx };
+    let live = Live { tx: tx.clone() };
     setup(&live);
-    session_loop(&rx, items, cfg, engine_version, Some(&live), &mut |p| {
-        on_pick(p, &live);
-        false
-    })
+    session_loop(
+        &rx,
+        &tx,
+        items,
+        cfg,
+        engine_version,
+        Some(&live),
+        &mut |p| {
+            on_pick(p, &live);
+            false
+        },
+    )
 }
 
 /// The menu's state from items (Go: newLoopState).
@@ -275,10 +287,31 @@ fn engine_key(key: TKey, ch: char, mods: u8) -> (Key, char, bool) {
     (k, '\0', shift)
 }
 
+/// Loads the provider's searched folders on their own threads, each posting
+/// its rows back as an [`Ev::Fill`]; a folder still loading isn't asked
+/// again (Go: loadSearched).
+fn load_searched(s: &State, tx: &Sender<Ev>, loading: &Arc<Mutex<HashSet<String>>>) {
+    let Some(p) = s.provider.clone() else { return };
+    for path in p.searched_folders() {
+        if !loading.lock().unwrap().insert(path.clone()) {
+            continue;
+        }
+        let (p, tx, loading) = (p.clone(), tx.clone(), loading.clone());
+        thread::spawn(move || {
+            let rows = p.load_children(&path);
+            loading.lock().unwrap().remove(&path);
+            let _ = tx.send(Ev::Fill(path, rows));
+        });
+    }
+}
+
 /// Draws the menu and handles input until `on_pick` answers true (Go:
-/// sessionLoop). `live` is None for a one-shot [`run`].
+/// sessionLoop). `live` is None for a one-shot [`run`]. The provider's
+/// searched folders load each time a search starts at the top, so what it
+/// finds there is never older than the search (FT-19).
 fn session_loop(
     rx: &Receiver<Ev>,
+    tx: &Sender<Ev>,
     items: Vec<Item>,
     mut cfg: Config,
     engine_version: &str,
@@ -308,8 +341,15 @@ fn session_loop(
     let mut queued: std::collections::VecDeque<TermEvent> = std::collections::VecDeque::new();
     // When a lone Escape becomes the Escape key, if nothing follows it.
     let mut esc_deadline: Option<std::time::Instant> = None;
+    let loading: Arc<Mutex<HashSet<String>>> = Arc::default();
+    let mut was_searching = false;
 
     loop {
+        let searching = s.contexts.len() == 1 && !s.top().query.is_empty();
+        if searching && !was_searching {
+            load_searched(&s, tx, &loading);
+        }
+        was_searching = searching;
         // The menu is drawn before each event, as the Go loop draws before
         // each poll: drawing scrolls, and the next key or click reads that.
         screen.paint(&mut out, &mut s, &cfg)?;
@@ -338,6 +378,9 @@ fn session_loop(
                 };
                 match ev {
                     Ev::Tick => {}
+                    Ev::Fill(path, rows) => {
+                        fill_folder(&mut s, &path, rows, &cfg, &sc);
+                    }
                     Ev::Resize => screen.invalidate(),
                     Ev::Utf8(b) => queued.extend(parser.scan_utf8(&b)),
                     Ev::Utf16(u) => queued.extend(parser.scan_utf16(&u)),
