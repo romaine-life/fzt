@@ -167,7 +167,7 @@ version = "0.1.0"
 dependencies = [
  "crossterm",
  "gopath",
- "gostrings 0.1.0 (git+https://forgejo.romaine.life/romaine-life/gostrings?tag=v0.1.2)",
+ "gostrings",
  "libc",
  "serde",
  "serde_json",
@@ -190,21 +190,16 @@ dependencies = [
 [[package]]
 name = "gopath"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/romaine-life/gopath?tag=v0.1.2#f6cccf0066a74fcacb06e6ca6fc70daa568fea5d"
+source = "git+https://forgejo.romaine.life/romaine-life/gopath?tag=v0.1.3#cc0e0db3bcc6edc10327223f89a73145f9f88269"
 dependencies = [
- "gostrings 0.1.0 (git+https://forgejo.romaine.life/romaine-life/gostrings?tag=v0.1.0)",
+ "gostrings",
  "windows-sys",
 ]
 
 [[package]]
 name = "gostrings"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/romaine-life/gostrings?tag=v0.1.0#7be406021a488db0c40a2eedde6be94d8fadd4ea"
-
-[[package]]
-name = "gostrings"
-version = "0.1.0"
-source = "git+https://forgejo.romaine.life/romaine-life/gostrings?tag=v0.1.2#70457d018fb37bd80b4824fad020b5eeaea68c83"
+source = "git+https://forgejo.romaine.life/romaine-life/gostrings?tag=v0.1.4#0cfa9cbfa783b97826a1e70c20c684c9e9447a2b"
 
 [[package]]
 name = "hashbrown"
