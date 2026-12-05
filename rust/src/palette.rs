@@ -238,6 +238,13 @@ pub fn handle_command_action(s: &mut State, item: &Item) -> String {
     if action.is_empty() {
         action = item.fields[0].clone();
     }
+    // The app's own handling first (Go: fzt-frontend's sync, save, validate
+    // and unload).
+    if let Some(f) = s.frontend.clone()
+        && let Some(out) = f.0.command_action(s, &action, item)
+    {
+        return out;
+    }
     match action.as_str() {
         "version" => {
             if item.fields.len() >= 2 && !item.fields[1].is_empty() {

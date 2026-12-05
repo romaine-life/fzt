@@ -27,7 +27,9 @@
 
 pub mod ansi;
 pub mod checklist;
+pub mod column;
 pub mod draw;
+pub mod edit;
 pub mod frame;
 pub mod gostr;
 pub mod host;

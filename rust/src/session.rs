@@ -51,6 +51,15 @@ pub fn apply_frontend_config(s: &mut State, cfg: &Config) {
     if cfg.provider.is_some() {
         s.provider = cfg.provider.clone();
     }
+    if !cfg.config_dir.is_empty() {
+        s.config_dir = cfg.config_dir.clone();
+    }
+    if cfg.initial_menu_version > 0 {
+        s.menu_version = cfg.initial_menu_version;
+    }
+    if cfg.frontend.is_some() {
+        s.frontend = cfg.frontend.clone();
+    }
 }
 
 impl Session {

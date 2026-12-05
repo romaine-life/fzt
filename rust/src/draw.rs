@@ -8,8 +8,9 @@
 //! a search or an opened folder picked two rows down, as the Go renderer does
 //! while it draws. The shared cases hold every frame it draws to the Go one's.
 //!
-//! Left out, as the Rust engine has none of them: the item editor's inspect
-//! and rename modes, and fields in their own colours from ANSI input.
+//! The item editor draws here too: a rename's text in the search box, a gear
+//! on the inspected row's property rows and in the box while inspecting; and
+//! a field keeps its own colours where ANSI input gave some.
 
 use crate::checklist::{has_checklist, is_check_row, ticked};
 use crate::gostr;
@@ -290,6 +291,9 @@ fn draw_prompt_bar(
             s.prompt_icon.unwrap_or('\u{F002}'),
             fg(SEARCH_MODE_FG).bold().bg(prompt_bg),
         )
+    } else if s.inspect_target.is_some() {
+        // A gear while the item editor inspects a row.
+        ('\u{2699}', fg(HINT_FG).bg(prompt_bg))
     } else if ctx.nav_mode {
         ('\u{F0A9}', fg(NAV_MODE_FG).bg(prompt_bg))
     } else {
@@ -391,6 +395,18 @@ fn draw_prompt_bar(
         }
         let before: String = s.prompt_query[offset..cursor].iter().collect();
         c.show_cursor(content_x + width(&before), y);
+    } else if s.edit_mode == "rename" {
+        // A rename or a property edit types its text here.
+        let text: String = s.edit_buffer.iter().collect();
+        draw_text(
+            c,
+            content_x,
+            y,
+            &text,
+            fg(QUERY_FG).bg(prompt_bg),
+            content_w,
+        );
+        c.show_cursor(content_x + width(&text), y);
     } else if !ctx.query.is_empty() {
         let query_style = fg(QUERY_FG).bg(prompt_bg);
         let query = ctx.query_string();
@@ -563,7 +579,9 @@ fn draw_tree_row(
     x += indent;
 
     let check = is_check_row(ctx, &item);
-    let (icon, mut icon_style) = if check && item.ticked {
+    let (icon, mut icon_style) = if item.is_property {
+        ('\u{2699}', fg(HINT_FG))
+    } else if check && item.ticked {
         (TICKED_ICON, fg(TICKED_FG).bold())
     } else if check {
         (UNTICKED_ICON, fg(UNTICKED_FG))
@@ -597,7 +615,15 @@ fn draw_tree_row(
     } else if name_width < width(&name) + 1 {
         name_width = width(&name) + 1;
     }
-    draw_text(c, x, y, &name, name_style, name_width);
+    draw_row_text(
+        c,
+        x,
+        y,
+        &name,
+        item.styled_fields.first(),
+        name_style,
+        name_width,
+    );
     x += name_width;
 
     if tag_search_active(ctx) {
@@ -611,9 +637,35 @@ fn draw_tree_row(
             remaining = draw_keycaps(c, keys, w - border_offset, y) - x - 2;
         }
         if remaining > 0 {
-            draw_text(c, x, y, desc, plain, remaining);
+            draw_row_text(c, x, y, desc, item.styled_fields.get(1), plain, remaining);
         }
     }
+}
+
+/// Draws a row's field over the row's style, in the field's own colours
+/// where its input gave some (Go: drawRowText with styledField): a styled
+/// character's foreground replaces the row's, its attributes add to the
+/// row's, and the row's background stays.
+fn draw_row_text(
+    c: &mut dyn Canvas,
+    x: isize,
+    y: isize,
+    text: &str,
+    styled: Option<&Vec<crate::ansi::StyledRune>>,
+    base: Style,
+    max_w: isize,
+) {
+    let styled: &[crate::ansi::StyledRune] = styled.map_or(&[], |v| v.as_slice());
+    draw_clusters(c, x, y, text, max_w, &|i| {
+        let mut style = base;
+        if let Some(r) = styled.get(i) {
+            if !r.style.fg.is_default() {
+                style.fg = r.style.fg;
+            }
+            style.attrs |= r.style.attrs;
+        }
+        style
+    });
 }
 
 /// Whether a row sits outside the folder you entered: a row of a level above

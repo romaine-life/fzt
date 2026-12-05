@@ -5,8 +5,12 @@
 //! the menu still on screen, and the app changes the menu through [`Live`]
 //! from any thread.
 //!
-//! Only with the `terminal` feature. Left out, as the Rust engine has neither:
-//! the item editor (Shift+Enter in its modes) and the background menu sync.
+//! [`run_on`] and [`run_loop_on`] draw on a [`Served`] terminal instead of
+//! this process's own (Go: tui.RunOn, tui.RunLoopOn): bytes out, keys handed
+//! in. The loop also runs the item editor's Shift+Enter, Escape and
+//! Shift+Backspace, and the background check for a newer menu.
+//!
+//! Only with the `terminal` feature.
 
 use std::collections::HashSet;
 use std::io::{self, Write};
@@ -25,6 +29,7 @@ use crossterm::{cursor, queue, terminal};
 use crate::vt::{Input, MOD_SHIFT, TKey, TermEvent};
 
 use crate::draw::draw_unified;
+use crate::edit::{cleanup_inspect, handle_shift_enter};
 use crate::input::{ActionResult, Key, handle_unified_key};
 use crate::keys::{click_unified_row_result, go_home, key_popup_open};
 use crate::palette::inject_command_folder;
@@ -81,6 +86,10 @@ enum Ev {
     /// A searched folder's rows, loaded in the background as a search
     /// started (FT-19).
     Fill(String, Vec<Item>),
+    /// The background check for a newer menu answered.
+    Synced(Result<bool, String>),
+    /// A served terminal has gone.
+    HungUp,
 }
 
 /// Changes a [`run_loop`] menu from any thread. Each call is queued to the
@@ -142,12 +151,166 @@ impl Live {
 pub fn run(items: Vec<Item>, cfg: Config, engine_version: &str) -> io::Result<Pick> {
     let (tx, rx) = mpsc::channel();
     let _screen = TermScreen::start(tx.clone())?;
+    let mut out = tty::Out::open()?;
     let mut ended = Pick::default();
-    session_loop(&rx, &tx, items, cfg, engine_version, None, &mut |p| {
-        ended = p;
-        true
-    })?;
+    session_loop(
+        &rx,
+        &tx,
+        &mut out,
+        &terminal_size,
+        items,
+        cfg,
+        engine_version,
+        None,
+        &mut |p| {
+            ended = p;
+            true
+        },
+    )?;
     Ok(ended)
+}
+
+/// The terminal's size, as each paint reads it.
+fn terminal_size() -> io::Result<(isize, isize)> {
+    let (w, h) = terminal::size()?;
+    Ok((w as isize, h as isize))
+}
+
+/// A terminal that isn't this process's own (Go: tui.RunOn's screen over a
+/// tcell.Tty): what the menu draws is written to `out` as a terminal reads
+/// it, and what the terminal sends is handed in through the [`ServedInput`]
+/// that [`served`] gives with it. fzt-automate's resident draws the world's
+/// menus on one, the sessions role showing them in its popups.
+pub struct Served {
+    tx: Sender<Ev>,
+    rx: Receiver<Ev>,
+    out: Box<dyn Write + Send>,
+    size: Arc<Mutex<(isize, isize)>>,
+}
+
+/// What a [`Served`] terminal sends the menu, from any thread.
+#[derive(Clone)]
+pub struct ServedInput {
+    tx: Sender<Ev>,
+    size: Arc<Mutex<(isize, isize)>>,
+}
+
+impl ServedInput {
+    /// Bytes the terminal sent: keys, clicks and pastes, as a terminal sends
+    /// them (xterm's sequences, Escape as the kitty protocol's `CSI 27 u`).
+    pub fn input(&self, bytes: &[u8]) {
+        let _ = self.tx.send(Ev::Utf8(bytes.to_vec()));
+    }
+
+    /// The terminal is now `cols` by `rows`.
+    pub fn resize(&self, cols: isize, rows: isize) {
+        *self.size.lock().unwrap() = (cols, rows);
+        let _ = self.tx.send(Ev::Resize);
+    }
+
+    /// The terminal has gone (its popup closed): the menu ends as cancelled.
+    pub fn hang_up(&self) {
+        let _ = self.tx.send(Ev::HungUp);
+    }
+}
+
+/// A [`Served`] terminal `cols` by `rows` that draws into `out`, and the
+/// handle that feeds it.
+pub fn served(cols: isize, rows: isize, out: Box<dyn Write + Send>) -> (Served, ServedInput) {
+    let (tx, rx) = mpsc::channel();
+    let size = Arc::new(Mutex::new((cols, rows)));
+    let input = ServedInput {
+        tx: tx.clone(),
+        size: size.clone(),
+    };
+    (Served { tx, rx, out, size }, input)
+}
+
+impl Served {
+    /// Asks the terminal for what tcell asks it for as a screen starts, and
+    /// gives back what puts it back when the menu ends.
+    fn start(&mut self) -> io::Result<String> {
+        let (on, off) = served_modes();
+        self.out.write_all(on.as_bytes())?;
+        self.out.flush()?;
+        Ok(off)
+    }
+
+    fn finish(&mut self, off: &str) {
+        let _ = self.out.write_all(off.as_bytes());
+        let _ = self.out.flush();
+    }
+}
+
+/// [`run`] on a [`Served`] terminal (Go: tui.RunOn).
+pub fn run_on(
+    mut screen: Served,
+    items: Vec<Item>,
+    cfg: Config,
+    engine_version: &str,
+) -> io::Result<Pick> {
+    let off = screen.start()?;
+    let size = screen.size.clone();
+    let mut ended = Pick::default();
+    let r = session_loop(
+        &screen.rx,
+        &screen.tx,
+        &mut screen.out,
+        &|| Ok(*size.lock().unwrap()),
+        items,
+        cfg,
+        engine_version,
+        None,
+        &mut |p| {
+            ended = p;
+            true
+        },
+    );
+    screen.finish(&off);
+    r.map(|_| ended)
+}
+
+/// [`run_loop`] on a [`Served`] terminal (Go: tui.RunLoopOn).
+pub fn run_loop_on(
+    mut screen: Served,
+    items: Vec<Item>,
+    cfg: Config,
+    engine_version: &str,
+    setup: impl FnOnce(&Live),
+    mut on_pick: impl FnMut(Pick, &Live),
+) -> io::Result<()> {
+    let off = screen.start()?;
+    let size = screen.size.clone();
+    let live = Live {
+        tx: screen.tx.clone(),
+    };
+    setup(&live);
+    let r = session_loop(
+        &screen.rx,
+        &screen.tx,
+        &mut screen.out,
+        &|| Ok(*size.lock().unwrap()),
+        items,
+        cfg,
+        engine_version,
+        Some(&live),
+        &mut |p| {
+            on_pick(p, &live);
+            false
+        },
+    );
+    screen.finish(&off);
+    r
+}
+
+/// What a served terminal is asked for: tcell's start for a terminal named
+/// xterm (the alternate screen, keypad, no automatic margin, button mouse
+/// reports in SGR form, bracketed paste, the keyboard protocols), and what
+/// puts it back.
+fn served_modes() -> (String, String) {
+    let on = "\x1b[?1049h\x1b[?1h\x1b=\x1b[?25l\x1b[?7l\x1b[H\x1b[2J\x1b[?1000h\x1b[?1006h\x1b[?2004h\x1b[>4;2m\x1b[>1u\x1b[?9001h";
+    let off = "\x1b[?9001l\x1b[<u\x1b[>4;0m\x1b[?2004l\x1b[?1000l\x1b[?1006l\x1b[0m\x1b[?7h\x1b[?25h\x1b[?1l\x1b>\x1b[?1049l";
+    (on.into(), off.into())
 }
 
 /// Opens the menu full screen for an app that stays open: every pick goes to
@@ -163,11 +326,14 @@ pub fn run_loop(
 ) -> io::Result<()> {
     let (tx, rx) = mpsc::channel();
     let _screen = TermScreen::start(tx.clone())?;
+    let mut out = tty::Out::open()?;
     let live = Live { tx: tx.clone() };
     setup(&live);
     session_loop(
         &rx,
         &tx,
+        &mut out,
+        &terminal_size,
         items,
         cfg,
         engine_version,
@@ -186,6 +352,100 @@ fn new_loop_state(items: Vec<Item>, cfg: &Config, engine_version: &str) -> (Stat
     inject_command_folder(&mut s, engine_version);
     rest_cursor(&mut s, cfg);
     (s, sc)
+}
+
+/// How often the menu is checked against the menu service (Go: syncInterval).
+const SYNC_INTERVAL: i64 = 20 * 60;
+/// A newer menu waits; the check failed (drawn red).
+const SYNC_ICON: &str = "\u{27F3}";
+const SYNC_FAILED_ICON: &str = "!";
+
+fn unix_now() -> i64 {
+    crate::state::now_millis() / 1000
+}
+
+/// The background check for a newer menu (Go: initSyncCheck): with a config
+/// folder and an app that can check, the next check's time comes from
+/// `.last-sync-check`, and a check that is due runs on a thread of its own,
+/// its answer posted back to the menu.
+fn init_sync_check(s: &mut State, cfg: &Config, tx: &Sender<Ev>) {
+    if cfg.config_dir.is_empty() {
+        return;
+    }
+    let Some(frontend) = cfg.frontend.clone() else {
+        return;
+    };
+    let file = std::path::Path::new(&cfg.config_dir).join(".last-sync-check");
+    let last: i64 = std::fs::read_to_string(&file)
+        .ok()
+        .and_then(|t| t.trim().parse().ok())
+        .unwrap_or(0);
+    s.sync_next_check = last + SYNC_INTERVAL;
+    if unix_now() >= s.sync_next_check {
+        let (dir, tx) = (cfg.config_dir.clone(), tx.clone());
+        thread::spawn(move || {
+            let _ = tx.send(Ev::Synced(frontend.0.check_menu_stale(&dir)));
+        });
+    }
+}
+
+/// The check's answer on the menu (Go: initSyncCheck's goroutine): a newer
+/// menu shows its icon and the check is recorded; a failure shows its reason
+/// in the title and the red icon, and isn't recorded, so the next menu
+/// checks again.
+fn apply_sync_check(s: &mut State, cfg: &Config, r: Result<bool, String>) {
+    match r {
+        Err(e) => {
+            s.sync_icon = SYNC_FAILED_ICON.into();
+            s.set_title(&format!("{} · {e}", cache_age(&cfg.config_dir)), 2);
+        }
+        Ok(stale) => {
+            if stale {
+                s.sync_icon = SYNC_ICON.into();
+            }
+            let now = unix_now();
+            let _ = std::fs::write(
+                std::path::Path::new(&cfg.config_dir).join(".last-sync-check"),
+                now.to_string(),
+            );
+            s.sync_next_check = now + SYNC_INTERVAL;
+        }
+    }
+}
+
+/// How old the menu on screen is: "menu 7h old" (Go: cacheAge).
+fn cache_age(config_dir: &str) -> String {
+    let modified = std::fs::metadata(std::path::Path::new(config_dir).join("menu-cache.yaml"))
+        .and_then(|m| m.modified());
+    let Ok(modified) = modified else {
+        return "no menu synced yet".into();
+    };
+    let secs = std::time::SystemTime::now()
+        .duration_since(modified)
+        .map_or(0, |d| d.as_secs()) as i64;
+    let age = if secs < 3600 {
+        format!("{}m", secs / 60)
+    } else if secs < 48 * 3600 {
+        format!("{}h", secs / 3600)
+    } else {
+        format!("{} days", secs / 3600 / 24)
+    };
+    format!("menu {age} old")
+}
+
+/// The next moment the menu's look changes with no event: a title flash
+/// ending, or the sync countdown's next second (Go: nextRedraw).
+fn next_redraw(s: &State) -> Option<std::time::Instant> {
+    let now_ms = crate::state::now_millis();
+    let mut next: Option<i64> = None;
+    if s.pulse_until > now_ms {
+        next = Some(s.pulse_until);
+    }
+    if s.sync_timer_shown && s.sync_next_check > now_ms / 1000 {
+        let second = (now_ms / 1000 + 1) * 1000;
+        next = Some(next.map_or(second, |n| n.min(second)));
+    }
+    next.map(|at| std::time::Instant::now() + Duration::from_millis((at - now_ms).max(0) as u64))
 }
 
 /// Puts the top of the menu back at rest.
@@ -307,9 +567,12 @@ fn load_searched(s: &State, tx: &Sender<Ev>, loading: &Arc<Mutex<HashSet<String>
 /// sessionLoop). `live` is None for a one-shot [`run`]. The provider's
 /// searched folders load each time a search starts at the top, so what it
 /// finds there is never older than the search (FT-19).
+#[allow(clippy::too_many_arguments)]
 fn session_loop(
     rx: &Receiver<Ev>,
     tx: &Sender<Ev>,
+    out: &mut dyn Write,
+    size: &dyn Fn() -> io::Result<(isize, isize)>,
     items: Vec<Item>,
     mut cfg: Config,
     engine_version: &str,
@@ -318,7 +581,7 @@ fn session_loop(
 ) -> io::Result<()> {
     let (mut s, mut sc) = new_loop_state(items, &cfg, engine_version);
     enter_configured_folder(&mut s, &cfg, &sc);
-    let mut out = tty::Out::open()?;
+    init_sync_check(&mut s, &cfg, tx);
     let mut screen = Painter::default();
     let mut input_item: Option<Item> = None;
     let mut asking: Option<(String, String, isize)> = None;
@@ -350,32 +613,55 @@ fn session_loop(
         was_searching = searching;
         // The menu is drawn before each event, as the Go loop draws before
         // each poll: drawing scrolls, and the next key or click reads that.
-        screen.paint(&mut out, &mut s, &cfg)?;
+        screen.paint(&mut &mut *out, size()?, &mut s, &cfg)?;
         let (w, h) = screen.size();
         parser.set_size(w, h);
         let tev = match queued.pop_front() {
             Some(e) => e,
             None => {
-                let ev = match esc_deadline {
-                    Some(at) => {
+                // What changes with time and no event (a title's flash ending,
+                // the sync countdown's next second) wakes the loop at that
+                // moment, never on a heartbeat (Go: armRedraw).
+                let redraw = next_redraw(&s);
+                let ev = match (esc_deadline, redraw) {
+                    (None, None) => match rx.recv() {
+                        Ok(ev) => ev,
+                        Err(_) => return Ok(()),
+                    },
+                    (esc, redraw) => {
+                        let at = match (esc, redraw) {
+                            (Some(a), Some(b)) => a.min(b),
+                            (a, b) => a.or(b).unwrap(),
+                        };
                         let wait = at.saturating_duration_since(std::time::Instant::now());
                         match rx.recv_timeout(wait) {
                             Ok(ev) => ev,
                             Err(RecvTimeoutError::Timeout) => {
-                                esc_deadline = None;
-                                queued.extend(parser.esc_timeout());
+                                if esc_deadline.is_some_and(|e| e <= std::time::Instant::now()) {
+                                    esc_deadline = None;
+                                    queued.extend(parser.esc_timeout());
+                                }
                                 continue;
                             }
                             Err(RecvTimeoutError::Disconnected) => return Ok(()),
                         }
                     }
-                    None => match rx.recv() {
-                        Ok(ev) => ev,
-                        Err(_) => return Ok(()),
-                    },
                 };
                 match ev {
                     Ev::Tick => {}
+                    Ev::Synced(r) => apply_sync_check(&mut s, &cfg, r),
+                    Ev::HungUp => {
+                        // Nobody can see or answer the menu any more.
+                        end(
+                            &mut s,
+                            &cfg,
+                            Pick {
+                                kind: "cancel".into(),
+                                ..Default::default()
+                            },
+                        );
+                        return Ok(());
+                    }
                     Ev::Fill(path, rows) => {
                         fill_folder(&mut s, &path, rows, &cfg, &sc);
                     }
@@ -434,10 +720,26 @@ fn session_loop(
                 if let Some(f) = input.as_mut() {
                     f();
                 }
-                // Shift+Backspace goes home; Escape leaves an edit mode the
-                // palette started (Go: handleShortcut).
+                // Shift+Enter acts in the item editor's modes; Shift+Backspace
+                // goes home; Escape closes an inspection or leaves an edit
+                // mode the palette started (Go: handleShortcut).
+                if key == Key::Enter
+                    && shift
+                    && (!s.edit_mode.is_empty() || s.inspect_target.is_some())
+                {
+                    handle_shift_enter(&mut s);
+                    continue;
+                }
                 if key == Key::Backspace && shift {
+                    if s.inspect_target.is_some() {
+                        cleanup_inspect(&mut s);
+                    }
                     go_home(&mut s, &cfg);
+                    continue;
+                }
+                if key == Key::Escape && s.inspect_target.is_some() {
+                    cleanup_inspect(&mut s);
+                    s.clear_title();
                     continue;
                 }
                 if key == Key::Escape && !s.edit_mode.is_empty() && s.edit_mode != "rename" {
@@ -461,6 +763,7 @@ fn session_loop(
                     }
                     continue;
                 }
+                let was_renaming = s.edit_mode == "rename";
                 let pending = pending_input(&s);
                 let r = handle_unified_key(&mut s, key, ch, shift, &cfg, &sc);
                 if stepped {
@@ -493,6 +796,10 @@ fn session_loop(
                     let hint = hint.clone();
                     s.enter_prompt_mode(INPUT_MODE, ASK_ACTION, None, &hint);
                     continue;
+                }
+                // A confirmed property edit closes the inspection.
+                if was_renaming && s.edit_mode.is_empty() && s.inspect_target.is_some() {
+                    cleanup_inspect(&mut s);
                 }
                 let action = process_action(&mut s, &r.action);
                 if pending.is_empty() && !pending_input(&s).is_empty() {
@@ -954,9 +1261,13 @@ impl Painter {
         self.shown = None;
     }
 
-    fn paint(&mut self, out: &mut impl Write, s: &mut State, cfg: &Config) -> io::Result<()> {
-        let (w, h) = terminal::size()?;
-        let (w, h) = (w as isize, h as isize);
+    fn paint<W: Write>(
+        &mut self,
+        out: &mut W,
+        (w, h): (isize, isize),
+        s: &mut State,
+        cfg: &Config,
+    ) -> io::Result<()> {
         let mut frame = match self.frame.take() {
             Some(mut f) if f.w == w && f.h == h => {
                 f.clear();

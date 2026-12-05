@@ -161,6 +161,11 @@ pub fn handle_unified_key(
 }
 
 fn quit(s: &mut State) -> ActionResult {
+    // A rename in progress is put back first, as Escape would, so the
+    // half-typed name is never what the app saves.
+    if s.edit_mode == "rename" {
+        crate::edit::handle_rename_key(s, Key::Escape, char::default());
+    }
     s.cancelled = true;
     ActionResult::action("cancel")
 }
@@ -204,6 +209,11 @@ pub(crate) fn unified_key(
     }
     if !s.prompt_mode.is_empty() {
         return handle_prompt_mode_key(s, key, ch);
+    }
+    // A rename or a property edit: every key goes to its text.
+    if s.edit_mode == "rename" {
+        crate::edit::handle_rename_key(s, key, ch);
+        return none();
     }
     if key == Key::CtrlU {
         clear_query(s, cfg, sc);

@@ -52,6 +52,13 @@ pub struct Item {
     /// What the item stands for beyond its name, such as a file's full path
     /// (fzt-picker's provider sets it).
     pub original: String,
+    /// One of the item editor's property rows (inspect), never saved: the
+    /// property it shows is `property_key` of the item at `property_of`.
+    pub is_property: bool,
+    pub property_key: String,
+    /// Each field in its own colours, from ANSI codes in the input
+    /// ([`parse_lines`] with `ansi`); empty where the input gave none.
+    pub styled_fields: Vec<Vec<crate::ansi::StyledRune>>,
 }
 
 impl Item {
@@ -213,6 +220,14 @@ pub struct Config {
     /// The folder the menu opens inside, by name from the root (`["tmux"]`),
     /// as if the user had entered it; backing out reaches the root.
     pub start_folder: Vec<String>,
+    /// The folder holding the menu's cache and sync state; with it the menu
+    /// runs the background check for a newer menu (Go: Config.ConfigDir).
+    pub config_dir: String,
+    /// The menu's version as the app last synced it (Go:
+    /// Config.InitialMenuVersion).
+    pub initial_menu_version: i64,
+    /// The app's palette commands and menu check (Go: fzt-frontend).
+    pub frontend: Option<Frontend>,
 }
 
 /// The context stack and what applies across it.
@@ -259,6 +274,56 @@ pub struct State {
     pub overruns: HashMap<String, bool>,
     /// Loads folders as they are entered (Go: State.Provider).
     pub provider: Option<Provider>,
+    /// The item editor (Go: EditBuffer, EditTargetIdx, EditOrigName): the
+    /// text being typed in rename mode, the row it renames and its old text.
+    pub edit_buffer: Vec<char>,
+    pub edit_target_idx: isize,
+    pub edit_orig_name: String,
+    /// The row the item editor is inspecting (Go: InspectTargetIdx, -1 for
+    /// none) and its temporary property rows.
+    pub inspect_target: Option<usize>,
+    pub inspect_item_idxs: Vec<usize>,
+    /// The folder holding the menu's cache and sync state (Go: ConfigDir).
+    pub config_dir: String,
+    /// The menu's version as last synced or saved, for a save's conflict
+    /// check (Go: MenuVersion).
+    pub menu_version: i64,
+    /// The app's own handling of fzt's palette commands and the background
+    /// menu check (Go: what fzt-frontend does).
+    pub frontend: Option<Frontend>,
+}
+
+/// What an app adds to fzt: its own handling of the `:` palette's commands
+/// (Go: fzt-frontend's HandleCommandAction does sync, save, validate and
+/// unload) and the background check for a newer menu (Go:
+/// frontend.CheckMenuStale). The Rust fzt can't depend on the frontend, so
+/// the frontend hands itself in through [`Config::frontend`].
+pub trait FrontendHooks: Send + Sync {
+    /// Runs the palette command `action` (its row is `item`) when the app
+    /// handles it: Some(what the palette answers), else None and fzt's own
+    /// handling runs.
+    fn command_action(&self, s: &mut State, action: &str, item: &Item) -> Option<String>;
+    /// Whether the menu service has a newer menu than the cache in
+    /// `config_dir`; an error's text is shown in the title.
+    fn check_menu_stale(&self, _config_dir: &str) -> Result<bool, String> {
+        Ok(false)
+    }
+}
+
+/// An app's [`FrontendHooks`], shared by the config and the state.
+#[derive(Clone)]
+pub struct Frontend(pub std::sync::Arc<dyn FrontendHooks>);
+
+impl Frontend {
+    pub fn new(f: impl FrontendHooks + 'static) -> Frontend {
+        Frontend(std::sync::Arc::new(f))
+    }
+}
+
+impl std::fmt::Debug for Frontend {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Frontend")
+    }
 }
 
 /// How long a title flash lasts.
@@ -395,6 +460,9 @@ impl State {
         }
         if !self.edit_mode.is_empty() {
             parts.push(format!("edit={}", self.edit_mode));
+        }
+        if let Some(t) = self.inspect_target {
+            parts.push(format!("inspect={t}"));
         }
         if self.dirty {
             parts.push("dirty".into());
