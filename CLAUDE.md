@@ -2,7 +2,7 @@
 
 ## Overview
 
-fzt (fuzzy tiered) is a pure scoring and state engine: depth-aware tiered scoring, tree state management, input handling, and pluggable data sources. Written in Go. No TUI, no terminal rendering, no frontend concerns -- those live in `romaine-life/fzt-terminal`.
+fzt (fuzzy tiered) is a pure scoring and state engine: depth-aware tiered scoring, tree state management, input handling, and pluggable data sources. Written in Go. No TUI, no terminal rendering, no frontend concerns -- those live in `ordos/fzt-terminal`.
 
 ### Package structure
 
@@ -14,7 +14,7 @@ The Rust fzt, kept identical to this one, is in `rust/`: see [Rust](#rust).
 
 ### Ecosystem
 
-Interactive tools import fzt alongside `romaine-life/fzt-terminal` which provides terminal/browser renderers, style (Catppuccin, DOS font, CRT), and frontend behavior (command palette, identity, actions). See the architecture diagrams at `diagrams.romaine.life/fzt/final`.
+Interactive tools import fzt alongside `ordos/fzt-terminal` which provides terminal/browser renderers, style (Catppuccin, DOS font, CRT), and frontend behavior (command palette, identity, actions). See the architecture diagrams at `diagrams.romaine.life/fzt/final`.
 
 Cross-repo references:
 
@@ -31,7 +31,7 @@ Repo: `D:\repos\fzt`
 go build ./...
 ```
 
-This repo ships no binary; a release is a Go-module tag. The `fzt` CLI (interactive picker, plus `--filter` for non-interactive ranking) is `cmd/fzt` in `romaine-life/fzt-terminal`.
+This repo ships no binary; a release is a Go-module tag. The `fzt` CLI (interactive picker, plus `--filter` for non-interactive ranking) is `cmd/fzt` in `ordos/fzt-terminal`.
 
 Tests:
 
@@ -39,20 +39,20 @@ Tests:
 go test ./core/...
 ```
 
-A change to how keys or the tree behave can break the tests of fzt-terminal (`tui`) and fzt-automate, which press keys through the real engine; their take-up of a release then fails. Before handing such a change over, run both repos' `go test ./...` with `go mod edit -replace github.com/romaine-life/fzt=<this checkout>` (fzt-automate also replaces fzt-terminal), and ship any test or renderer change they need alongside.
+A change to how keys or the tree behave can break the tests of fzt-terminal (`tui`) and fzt-automate, which press keys through the real engine; their take-up of a release then fails. Before handing such a change over, run both repos' `go test ./...` with `go mod edit -replace forgejo.romaine.life/ordos/fzt=<this checkout>` (fzt-automate also replaces fzt-terminal), and ship any test or renderer change they need alongside.
 
 ## Rust
 
-fzt exists twice: the Go engine here, and a Rust one in `rust/` (the crate `fzt`, a workspace from the root `Cargo.toml`, as logline has it). The Rust apps (tuimail, spotify-player, fisch's coach) build the Rust one in, taking it by git tag (`fzt = { git = "https://forgejo.romaine.life/romaine-life/fzt", tag = "v…" }`); the Go apps import the Go one. Nelson, 2026-12-01 (FT-17, FZT2-10): fzt is kept in both languages, identical, rather than the Rust apps loading fzt.dll, which no test tied to what they were built against.
+fzt exists twice: the Go engine here, and a Rust one in `rust/` (the crate `fzt`, a workspace from the root `Cargo.toml`, as logline has it). The Rust apps (tuimail, spotify-player, fisch's coach) build the Rust one in, taking it by git tag (`fzt = { git = "https://forgejo.romaine.life/ordos/fzt", tag = "v…" }`); the Go apps import the Go one. Nelson, 2026-12-01 (FT-17, FZT2-10): fzt is kept in both languages, identical, rather than the Rust apps loading fzt.dll, which no test tied to what they were built against.
 
 The Rust crate is the Go engine plus the layers over it: fzt-terminal's `host` session (open a YAML menu, then key presses, clicks, resizes and prompts in, frames out as data), fzt-frontend's `:` palette, and fzt-terminal's renderer (ATT-68): the tree view drawn onto a cell screen (`rust/src/draw.rs`, from `tui/tree.go`, `tui/popup.go`, `tui/cells.go` and the border drawing in `tui/tui.go`), the screen and its ANSI text (`rust/src/screen.rs`, from `render/canvas.go` and `render/ansi.go`), the colours (`rust/src/style.rs`, tcell's numbering and `tui/style.go`'s roles), the headless session the browser build draws with (`rust/src/session.rs`, from `render.Session`, `tui.NewTreeSession` and `tui.ProcessAction`), and, with the crate's `terminal` feature, fzt full screen in a terminal on crossterm (`rust/src/terminal.rs`, from `tui.Run`, `tui.RunLoop` and `tui.Live`), reading the terminal as tcell does in `rust/src/vt.rs`: a Windows console in virtual terminal input mode, the escape sequences parsed by a port of tcell's input processor, and the terminal asked for the three keyboard protocols tcell asks for (xterm's modifyOtherKeys, kitty's CSI u, win32-input-mode), which is how Shift+Enter and Shift+Backspace reach fzt through tmux; colours 0 to 15 are written as tcell writes them, by their classic codes). Its APIs are `fzt::host::Session` (the same JSON shapes fzt.dll used), `fzt::session::Session` and `fzt::terminal::{run, run_loop}`. Folders loaded as they are entered are in `rust/src/provider.rs` (from `core/provider.go`, `core/drives_*.go`, `core/expand_path.go` and `PushScope`'s provider half): the `TreeProvider` a state holds, `DirProvider` over the filesystem, the drive roots, `item_full_path`, `expand_to_path` (a file picker's start folder, `Config::focused_dir`) and `enter_folder` (`Config::start_folder`), which the headless session and the terminal loop apply as the Go ones do. Their paths go through the gopath crate, the house's port of Go's `path/filepath` (ATT-52), and `rust/src/ansi.rs` is `core/ansi.go` (`strip_ansi`, `parse_ansi`). Left out, as no Rust app reaches them: the flat list, the item editor (inspect, rename, Shift+Enter in its modes), fields drawn in their own colours from ANSI input, the background menu sync and the palette's Go self-update.
 
-Cells are measured as the Go fzt measures them: `rust/src/uniseg.rs` measures with the uniseg crate (romaine-life/uniseg, taken by tag), which is uniseg v0.4.7 in Rust on the same Unicode 15.0 tables, so an emoji, a joined family or a CJK character takes the same cells on both sides. fzt carried its own copy of the grapheme and width half until the crate had its own repo (ATT-79).
+Cells are measured as the Go fzt measures them: `rust/src/uniseg.rs` measures with the uniseg crate (ordos/uniseg, taken by tag), which is uniseg v0.4.7 in Rust on the same Unicode 15.0 tables, so an emoji, a joined family or a CJK character takes the same cells on both sides. fzt carried its own copy of the grapheme and width half until the crate had its own repo (ATT-79).
 
 **Identical** means the shared cases in `testdata/host` pass on both sides: each is a menu, options and steps, with the hash of every frame the Go host session answered, byte for byte as fzt.dll writes it, and of every screen it drew (`screens`: the ANSI text and cursor, drawn again with the title's flash left out, since the flash lasts 350 ms after a key; `rust/tests/draw.rs` tests the flash). The options include how the menu is drawn (a border, the title's place, a label, headers, no palette, no search box, only as tall as its rows) and a step can be a click. A bordered random case has no palette: the border shows the title, which the palette's `validate` row sets from the machine's sign-in. `cases.json` holds the written cases, `random.json` generated ones. fzt-terminal's `host/suite_test.go` writes and records them and checks the Go side against them (for the fzt version its `go.mod` requires); `rust/tests/host_cases.rs` replays them in Rust, in this repo's CI. So a change to how fzt behaves, here or in fzt-terminal's host or renderer scrolling or fzt-frontend's palette, is a change to both:
 
 1. Make it in Go, and the same in `rust/`.
-2. In a fzt-terminal checkout replacing fzt with this one (`go mod edit -replace github.com/romaine-life/fzt=<this checkout>`), record: `FZT_SUITE_RECORD=<this checkout> go test ./host -run TestSharedCases`. Add a written case there for the new behavior.
+2. In a fzt-terminal checkout replacing fzt with this one (`go mod edit -replace forgejo.romaine.life/ordos/fzt=<this checkout>`), record: `FZT_SUITE_RECORD=<this checkout> go test ./host -run TestSharedCases`. Add a written case there for the new behavior.
 3. `cargo test` here must pass. On a difference it prints the Rust frame; `FZT_SUITE_DUMP=<case name> go test ./host -run TestSharedCases -v` in fzt-terminal prints the Go ones.
 
 A case can be a file picker's instead of a menu: its `files` are a filesystem as slash paths, loaded through a provider both sides build the same way (`folderFixture` in the suite, `FolderFixture` in `rust/tests/host_cases.rs`), and its `os` names the one system it plays on, since a picker draws paths with the system's separator (the picker cases are recorded on Windows).
@@ -161,7 +161,7 @@ All in `core/input.go`:
 
 ### 2026-12-03 (cells measured by the uniseg crate)
 
-- The Rust fzt measures cells with the uniseg crate (romaine-life/uniseg, uniseg v0.4.7 in Rust, by tag) in place of the copy of its grapheme and width half that fzt carried in `rust/src/uniseg.rs` and `rust/src/uniseg_tables.rs`. The crate has its own repository, since buildinfo and the other converted programs measure text too; it matched the Go uniseg on 210,581 inputs through every function. `rust/src/uniseg.rs` keeps fzt's `width`, `clusters` and `first_cluster` over it. OpenProject ATT-79.
+- The Rust fzt measures cells with the uniseg crate (ordos/uniseg, uniseg v0.4.7 in Rust, by tag) in place of the copy of its grapheme and width half that fzt carried in `rust/src/uniseg.rs` and `rust/src/uniseg_tables.rs`. The crate has its own repository, since buildinfo and the other converted programs measure text too; it matched the Go uniseg on 210,581 inputs through every function. `rust/src/uniseg.rs` keeps fzt's `width`, `clusters` and `first_cluster` over it. OpenProject ATT-79.
 
 ### 2026-12-03 (the Rust fzt names its release as a git dependency)
 

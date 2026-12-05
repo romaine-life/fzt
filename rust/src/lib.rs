@@ -6,7 +6,7 @@
 //! ANSI frames, and with the `terminal` feature, fzt full screen in a
 //! terminal (`terminal`).
 //!
-//! It is the Go fzt (`github.com/romaine-life/fzt`, with fzt-terminal's
+//! It is the Go fzt (`forgejo.romaine.life/ordos/fzt`, with fzt-terminal's
 //! host session and renderer and fzt-frontend's palette) written again, for
 //! the Rust apps to build in. The two are kept identical by the shared cases
 //! in `testdata/host`, frames and screens recorded from the Go side and

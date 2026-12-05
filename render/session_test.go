@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/romaine-life/fzt/core"
+	"forgejo.romaine.life/ordos/fzt/core"
 )
 
 // Tag mode shows as fzt-terminal's prompt icon, not in the hint text (FZT-70).

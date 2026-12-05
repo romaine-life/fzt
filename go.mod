@@ -1,4 +1,4 @@
-module github.com/romaine-life/fzt
+module forgejo.romaine.life/ordos/fzt
 
 go 1.26.1
 

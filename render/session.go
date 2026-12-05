@@ -3,8 +3,8 @@ package render
 import (
 	"strings"
 
+	"forgejo.romaine.life/ordos/fzt/core"
 	"github.com/gdamore/tcell/v2"
-	"github.com/romaine-life/fzt/core"
 )
 
 // DrawFunc is a callback for rendering to a Canvas. The terminal frontend

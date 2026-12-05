@@ -6,9 +6,7 @@
 //! from any thread.
 //!
 //! Only with the `terminal` feature. Left out, as the Rust engine has neither:
-//! the item editor (Shift+Enter in its modes) and the background menu sync;
-//! and the palette's `update` command, which self-updated a Go binary from
-//! GitHub, comes back to the app as a "command" pick.
+//! the item editor (Shift+Enter in its modes) and the background menu sync.
 
 use std::collections::HashSet;
 use std::io::{self, Write};

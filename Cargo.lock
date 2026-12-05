@@ -190,7 +190,7 @@ dependencies = [
 [[package]]
 name = "gopath"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/romaine-life/gopath?tag=v0.1.3#cc0e0db3bcc6edc10327223f89a73145f9f88269"
+source = "git+https://forgejo.romaine.life/ordos/gopath?tag=v0.1.4#9b85cb307481a43fcb0d4b0823b0a67f7a3a4b08"
 dependencies = [
  "gostrings",
  "windows-sys",
@@ -199,7 +199,7 @@ dependencies = [
 [[package]]
 name = "gostrings"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/romaine-life/gostrings?tag=v0.1.4#0cfa9cbfa783b97826a1e70c20c684c9e9447a2b"
+source = "git+https://forgejo.romaine.life/ordos/gostrings?tag=v0.1.4#0cfa9cbfa783b97826a1e70c20c684c9e9447a2b"
 
 [[package]]
 name = "hashbrown"
@@ -512,7 +512,7 @@ checksum = "c6f5d3c3b1bf09027a88a6bc961fc00497d651009560b5463668dc81b0fa87a8"
 [[package]]
 name = "uniseg"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/romaine-life/uniseg?tag=v0.1.0#f75efd53be784e2ceff17bec67dc5d8961bdff97"
+source = "git+https://forgejo.romaine.life/ordos/uniseg?tag=v0.1.0#f75efd53be784e2ceff17bec67dc5d8961bdff97"
 
 [[package]]
 name = "version_check"

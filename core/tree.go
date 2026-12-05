@@ -154,12 +154,6 @@ type State struct {
 	// TitleUntilKey makes TitleOverride a notice: the next key or click
 	// clears it, giving the title back. Set by SetNotice.
 	TitleUntilKey bool
-
-	// Self-update target (mirrored from Config by ApplyConfig). fzt-terminal's
-	// RunUpdate reads these. Empty = fzt defaults.
-	UpdateRepo        string
-	UpdateAssetPrefix string
-	UpdateBinaryName  string
 }
 
 // PulseDurationMs is how long each title pulse lasts.

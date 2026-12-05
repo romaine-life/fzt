@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/romaine-life/fzt/core"
+	"forgejo.romaine.life/ordos/fzt/core"
 )
 
 func main() {

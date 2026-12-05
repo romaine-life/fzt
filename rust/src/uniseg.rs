@@ -1,5 +1,5 @@
 //! Grapheme clusters and their widths in terminal columns, as the Go fzt measures
-//! them: the uniseg crate (romaine-life/uniseg), which is github.com/rivo/uniseg
+//! them: the uniseg crate (ordos/uniseg), which is github.com/rivo/uniseg
 //! v0.4.7 in Rust, the library the Go fzt measures with. An emoji or a wide CJK
 //! character takes two columns, and a skin-toned or joined emoji is one cluster
 //! however many characters it has.
