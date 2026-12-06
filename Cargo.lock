@@ -163,11 +163,11 @@ checksum = "d9c4f5dac5e15c24eb999c26181a6ca40b39fe946cbe4c263c7209467bc83af2"
 
 [[package]]
 name = "fzt"
-version = "0.1.0"
+version = "0.2.138"
 dependencies = [
  "crossterm",
  "gopath",
- "gostrings",
+ "gostrings 0.1.0 (git+https://forgejo.romaine.life/ordos/gostrings)",
  "libc",
  "serde",
  "serde_json",
@@ -190,9 +190,9 @@ dependencies = [
 [[package]]
 name = "gopath"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/ordos/gopath?tag=v0.1.5#58eb0bca0d71bde1a58644e16933d9c1f0e8867f"
+source = "git+https://forgejo.romaine.life/ordos/gopath#58eb0bca0d71bde1a58644e16933d9c1f0e8867f"
 dependencies = [
- "gostrings",
+ "gostrings 0.1.0 (git+https://forgejo.romaine.life/ordos/gostrings?tag=v0.1.7)",
  "windows-sys",
 ]
 
@@ -200,6 +200,11 @@ dependencies = [
 name = "gostrings"
 version = "0.1.0"
 source = "git+https://forgejo.romaine.life/ordos/gostrings?tag=v0.1.7#324b93a86544bc82c9b32c5fd41f71042534157a"
+
+[[package]]
+name = "gostrings"
+version = "0.1.0"
+source = "git+https://forgejo.romaine.life/ordos/gostrings#324b93a86544bc82c9b32c5fd41f71042534157a"
 
 [[package]]
 name = "hashbrown"
@@ -512,7 +517,7 @@ checksum = "c6f5d3c3b1bf09027a88a6bc961fc00497d651009560b5463668dc81b0fa87a8"
 [[package]]
 name = "uniseg"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/ordos/uniseg?tag=v0.1.0#f75efd53be784e2ceff17bec67dc5d8961bdff97"
+source = "git+https://forgejo.romaine.life/ordos/uniseg#8759ef8013790ee2c58ecabe3b8927d7aafa67e9"
 
 [[package]]
 name = "version_check"
