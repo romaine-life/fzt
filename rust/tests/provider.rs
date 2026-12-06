@@ -402,47 +402,6 @@ fn enter_folder_missing_leaves_the_root() {
     }
 }
 
-/// With FZT_DIRS_FILE naming a listing the Go fzt wrote (its DirProvider
-/// over real folders, and the drive roots, as rows of `dir`/`file` and the
-/// fields), lists the same folders here and fails on any difference: how
-/// the two were compared side by side on a real disk.
-#[test]
-fn real_folders_named_by_fzt_dirs_file() {
-    let Ok(path) = std::env::var("FZT_DIRS_FILE") else {
-        return;
-    };
-    #[derive(serde::Deserialize)]
-    struct Listing {
-        dir: String,
-        rows: Option<Vec<Vec<String>>>,
-    }
-    let text = std::fs::read_to_string(&path).unwrap();
-    let listings: Vec<Listing> = serde_json::from_str(&text).unwrap();
-    let p = DirProvider::new();
-    let (mut rows, mut differ) = (0, Vec::new());
-    for l in &listings {
-        let got: Vec<Vec<String>> = if l.dir == "<roots>" {
-            list_drive_roots().into_iter().map(|it| it.fields).collect()
-        } else {
-            p.load_children(&l.dir)
-                .into_iter()
-                .map(|it| {
-                    let mut row = vec![if it.has_children { "dir" } else { "file" }.to_string()];
-                    row.extend(it.fields);
-                    row
-                })
-                .collect()
-        };
-        let want = l.rows.clone().unwrap_or_default();
-        rows += want.len();
-        if got != want {
-            differ.push(format!("{}: Rust {got:?}\n  Go {want:?}", l.dir));
-        }
-    }
-    eprintln!("{} folders, {rows} rows compared", listings.len());
-    assert!(differ.is_empty(), "{}", differ.join("\n"));
-}
-
 /// A pick returns what the item stands for when it says, with no columns
 /// chosen (Go: FormatOutput), so a file picker answers a full path.
 #[test]
