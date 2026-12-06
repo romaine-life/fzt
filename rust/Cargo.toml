@@ -2,7 +2,7 @@
 name = "fzt"
 version = "0.2.138"
 edition = "2024"
-description = "fzt in Rust: its engine, `:` palette, frame data and renderer, kept identical to the Go fzt by the shared cases in testdata/host"
+description = "fzt in Rust: its engine, `:` palette, frame data and renderer"
 license = "MIT"
 repository = "https://forgejo.romaine.life/ix/fzt"
 publish = false
@@ -31,7 +31,3 @@ libc = { version = "0.2", optional = true }
 # so CI builds and tests it; a build with no terminal (the browser's WASM) turns it off.
 default = ["terminal"]
 terminal = ["dep:crossterm", "dep:windows-sys", "dep:libc"]
-
-[dev-dependencies]
-serde_json = "1"
-sha2 = "0.10"

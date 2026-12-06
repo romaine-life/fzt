@@ -8,10 +8,7 @@
 //!
 //! It is the Go fzt (`forgejo.romaine.life/ix/fzt`, with fzt-terminal's
 //! host session and renderer and fzt-frontend's palette) written again, for
-//! the Rust apps to build in. The two are kept identical by the shared cases
-//! in `testdata/host`, frames and screens recorded from the Go side and
-//! replayed here (`tests/host_cases.rs`): a change to either is a change to
-//! both.
+//! the Rust apps to build in. It is now kept in Rust alone.
 //!
 //! ```
 //! use fzt::host::{KeyEvent, Options, Session};
