@@ -2,7 +2,7 @@
  "cases": [
   {
    "name": "add-after",
-   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ordos/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
+   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ix/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
    "border": true,
    "app": true,
    "w": 70,
@@ -87,7 +87,7 @@
   },
   {
    "name": "add-after-escape",
-   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ordos/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
+   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ix/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
    "border": true,
    "app": true,
    "w": 70,
@@ -160,7 +160,7 @@
   },
   {
    "name": "add-folder",
-   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ordos/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
+   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ix/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
    "border": true,
    "app": true,
    "w": 70,
@@ -242,7 +242,7 @@
   },
   {
    "name": "delete",
-   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ordos/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
+   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ix/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
    "border": true,
    "app": true,
    "w": 70,
@@ -315,7 +315,7 @@
   },
   {
    "name": "delete-in-scope",
-   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ordos/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
+   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ix/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
    "border": true,
    "app": true,
    "w": 70,
@@ -382,7 +382,7 @@
   },
   {
    "name": "edit-mode-escape",
-   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ordos/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
+   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ix/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
    "border": true,
    "app": true,
    "w": 70,
@@ -452,7 +452,7 @@
   },
   {
    "name": "inspect",
-   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ordos/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
+   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ix/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
    "border": true,
    "app": true,
    "w": 70,
@@ -534,7 +534,7 @@
   },
   {
    "name": "inspect-url",
-   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ordos/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
+   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ix/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
    "border": true,
    "app": true,
    "w": 70,
@@ -637,7 +637,7 @@
   },
   {
    "name": "inspect-action",
-   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ordos/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
+   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ix/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
    "border": true,
    "app": true,
    "w": 70,
@@ -719,7 +719,7 @@
   },
   {
    "name": "property-quick-bad",
-   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ordos/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
+   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ix/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
    "border": true,
    "app": true,
    "w": 70,
@@ -819,7 +819,7 @@
   },
   {
    "name": "property-tags",
-   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ordos/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
+   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ix/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
    "border": true,
    "app": true,
    "w": 70,
@@ -916,7 +916,7 @@
   },
   {
    "name": "property-description-empty",
-   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ordos/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
+   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ix/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
    "border": true,
    "app": true,
    "w": 70,
@@ -1031,7 +1031,7 @@
   },
   {
    "name": "inspect-shift-backspace",
-   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ordos/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
+   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ix/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
    "border": true,
    "app": true,
    "w": 70,
@@ -1101,7 +1101,7 @@
   },
   {
    "name": "rename-ctrl-c",
-   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ordos/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
+   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ix/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
    "border": true,
    "app": true,
    "w": 70,
@@ -1174,7 +1174,7 @@
   },
   {
    "name": "save-no-folder",
-   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ordos/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
+   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ix/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
    "border": true,
    "app": true,
    "w": 70,
@@ -1247,7 +1247,7 @@
   },
   {
    "name": "inspect-twice",
-   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ordos/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
+   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ix/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
    "border": true,
    "app": true,
    "w": 70,
@@ -1335,7 +1335,7 @@
   },
   {
    "name": "rename-slash",
-   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ordos/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
+   "yaml": "\n- name: lights\n  description: the house's lights\n  children:\n    - name: on\n      action: lights on\n    - name: off\n      action: lights off\n      quick: true\n- name: repos\n  children:\n    - name: fzt\n      url: https://forgejo.romaine.life/ix/fzt\n      tags: [code, menu]\n    - name: tuner\n      action: tuner\n      input: which string\n- name: shell\n  action: pwsh\n",
    "border": true,
    "app": true,
    "w": 70,

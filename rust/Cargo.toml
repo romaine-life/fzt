@@ -4,18 +4,18 @@ version = "0.2.138"
 edition = "2024"
 description = "fzt in Rust: its engine, `:` palette, frame data and renderer, kept identical to the Go fzt by the shared cases in testdata/host"
 license = "MIT"
-repository = "https://forgejo.romaine.life/ordos/fzt"
+repository = "https://forgejo.romaine.life/ix/fzt"
 publish = false
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 yaml-rust2 = "0.10"
 # Cell widths and grapheme clusters as the Go fzt measures them (uniseg v0.4.7 in Rust).
-uniseg = { git = "https://forgejo.romaine.life/ordos/uniseg" }
+uniseg = { git = "https://forgejo.romaine.life/ix/uniseg" }
 # Go's path/filepath (both systems' rules) and Go's case folding, case mapping, IsSpace,
 # Fields and %q: the house's ports of them (ATT-52).
-gopath = { git = "https://forgejo.romaine.life/ordos/gopath" }
-gostrings = { git = "https://forgejo.romaine.life/ordos/gostrings" }
+gopath = { git = "https://forgejo.romaine.life/ix/gopath" }
+gostrings = { git = "https://forgejo.romaine.life/ix/gostrings" }
 crossterm = { version = "0.29.0", optional = true }
 
 # The terminal read as tcell reads it (src/terminal.rs): the console in virtual terminal
