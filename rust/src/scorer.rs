@@ -1,8 +1,6 @@
 //! Fuzzy scoring (Go: core/scorer.go): the per-character match and the
 //! three-tier item score.
 
-use crate::gostr;
-
 const WORD_BOUNDARIES: &str = " /-_>";
 
 /// Match quality in strict tiers, compared name first, then description,
@@ -35,8 +33,8 @@ pub fn fuzzy_match(text: &str, query: &str) -> Option<MatchResult> {
     if query.is_empty() {
         return Some(MatchResult::default());
     }
-    let text_runes = gostr::lower(text);
-    let query_runes = gostr::lower(query);
+    let text_runes = lower(text);
+    let query_runes = lower(query);
     let orig: Vec<char> = text.chars().collect();
 
     let mut qi = 0;
@@ -71,8 +69,15 @@ fn is_hyphen_or_space(r: char) -> bool {
     r == '-' || r == ' '
 }
 
+/// Each character of s in lower case, one for one, so a match's positions are the text's.
+fn lower(s: &str) -> Vec<char> {
+    s.chars()
+        .map(|c| c.to_lowercase().next().unwrap_or(c))
+        .collect()
+}
+
 fn is_word_boundary(r: char) -> bool {
-    gostr::is_space(r) || WORD_BOUNDARIES.contains(r)
+    r.is_whitespace() || WORD_BOUNDARIES.contains(r)
 }
 
 /// An item's score for a query across its fields: each whitespace-separated
@@ -84,7 +89,7 @@ pub fn score_item(
     search_cols: &[isize],
     ancestor_names: &[String],
 ) -> Option<(TieredScore, Vec<Vec<usize>>)> {
-    let terms = gostr::fields(query);
+    let terms: Vec<&str> = query.split_whitespace().collect();
     if terms.is_empty() {
         return Some((TieredScore::default(), vec![Vec::new(); fields.len()]));
     }

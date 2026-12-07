@@ -73,8 +73,9 @@ fn tags_starting_with(
         .iter()
         .filter(|tag| {
             !taken.contains(*tag)
-                && tag.len() >= term.len()
-                && gostr::equal_fold(&tag.as_bytes()[..term.len()], term.as_bytes())
+                && tag
+                    .get(..term.len())
+                    .is_some_and(|head| head.to_lowercase() == term.to_lowercase())
         })
         .cloned()
         .collect()
@@ -103,7 +104,7 @@ pub(crate) fn filter_by_tags(ctx: &mut TreeContext, pool: &[usize], query: &str)
     {
         return false;
     }
-    let terms = gostr::fields(query);
+    let terms: Vec<&str> = query.split_whitespace().collect();
     let mut resolved = Vec::with_capacity(terms.len());
     let mut matching: Vec<usize> = pool.to_vec();
     let mut taken = std::collections::HashSet::new();
@@ -190,10 +191,10 @@ pub fn tag_ghost(ctx: &TreeContext) -> String {
     };
     if !q.ends_with(&last.term)
         || last.tag.len() <= last.term.len()
-        || !gostr::equal_fold(
-            &last.tag.as_bytes()[..last.term.len()],
-            last.term.as_bytes(),
-        )
+        || !last
+            .tag
+            .get(..last.term.len())
+            .is_some_and(|head| head.to_lowercase() == last.term.to_lowercase())
     {
         return String::new();
     }

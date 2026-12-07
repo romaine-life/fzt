@@ -5,7 +5,6 @@
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::checklist::is_check_row;
-use crate::gostr;
 use crate::keys::{key_popup_for, key_popup_height, key_popup_open};
 use crate::state::{Config, State, TreeContext, tree_visible_items, visible_rows};
 use crate::tags::{TagTerm, tag_ghost, tag_search_active};
@@ -233,7 +232,7 @@ pub fn prompt_state(s: &State) -> PromptState {
         let qn = ctx.query.len();
         if name.len() > qn {
             let head: String = name[..qn].iter().collect();
-            if gostr::equal_fold(head.as_bytes(), query.as_bytes()) {
+            if head.to_lowercase() == query.to_lowercase() {
                 ghost = name[qn..].iter().collect();
             }
         }

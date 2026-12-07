@@ -55,7 +55,7 @@ Cells are measured as the Go fzt measures them: `rust/src/uniseg.rs` measures wi
 
 `rust/tests/provider.rs` holds the Go provider tests carried over.
 
-Go's string rules the results depend on (case folding, simple case mapping, `IsSpace`, `Fields`, `%q`) come from the gostrings crate, the house's port of them (ATT-52), under `rust/src/gostr.rs`'s names, which programs built on fzt call; and yaml.v3's reading of a menu in `rust/src/yaml.rs`. The palette's `version` row names the fzt release the crate was built from (`build.rs`: the release tag on the commit Cargo checked out; for a program taking fzt as a git dependency, Cargo keeps that tag only in its own database, which the checkout was cloned from, so `build.rs` reads that too, and `rust/tests/version.rs` builds such a program and checks the version it sees, FZT-83), as the Go one named its module version.
+Case folding, case mapping, white space and quoting are Rust's standard library's (ORD-112); and yaml.v3's reading of a menu in `rust/src/yaml.rs`. The palette's `version` row names the fzt release the crate was built from (`build.rs`: the release tag on the commit Cargo checked out; for a program taking fzt as a git dependency, Cargo keeps that tag only in its own database, which the checkout was cloned from, so `build.rs` reads that too, and `rust/tests/version.rs` builds such a program and checks the version it sees, FZT-83), as the Go one named its module version.
 
 ## Scoring Architecture
 

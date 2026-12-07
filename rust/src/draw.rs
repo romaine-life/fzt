@@ -13,7 +13,6 @@
 //! a field keeps its own colours where ANSI input gave some.
 
 use crate::checklist::{has_checklist, is_check_row, ticked};
-use crate::gostr;
 use crate::keys::{key_popup_box, key_popup_for, key_popup_open};
 use crate::screen::{Canvas, MemScreen};
 use crate::state::{
@@ -424,7 +423,7 @@ fn draw_prompt_bar(
             let qn = ctx.query.len();
             if name.len() > qn {
                 let head: String = name[..qn].iter().collect();
-                if gostr::equal_fold(head.as_bytes(), query.as_bytes()) {
+                if head.to_lowercase() == query.to_lowercase() {
                     let ghost: String = name[qn..].iter().collect();
                     let qw = width(&query);
                     draw_text(

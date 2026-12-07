@@ -331,7 +331,7 @@ pub fn handle_prompt_mode_key(s: &mut State, key: Key, ch: char) -> ActionResult
         }
         Key::Enter => {
             let text: String = s.prompt_query.iter().collect();
-            let query = text.trim_matches(crate::gostr::is_space).to_string();
+            let query = text.trim().to_string();
             let action = s.prompt_action.clone();
             s.exit_prompt_mode();
             if query.is_empty() || action.is_empty() {

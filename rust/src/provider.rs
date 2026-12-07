@@ -9,7 +9,6 @@ use std::collections::HashSet;
 use std::fmt;
 use std::sync::Arc;
 
-use crate::gostr::equal_fold;
 use crate::state::{
     Config, Item, State, TreeContext, filter_items, push_scope, root_items_of,
     sync_tree_cursor_to_top_match, tree_visible_items, update_query_expansion,
@@ -354,14 +353,14 @@ fn find_child(all: &[Item], parent: isize, name: &str) -> isize {
             .position(|it| {
                 it.depth == 0
                     && !it.fields.is_empty()
-                    && equal_fold(it.fields[0].as_bytes(), name.as_bytes())
+                    && it.fields[0].to_lowercase() == name.to_lowercase()
             })
             .map_or(-1, |i| i as isize);
     }
     for &c in &all[parent as usize].children {
         if c < all.len()
             && !all[c].fields.is_empty()
-            && equal_fold(all[c].fields[0].as_bytes(), name.as_bytes())
+            && all[c].fields[0].to_lowercase() == name.to_lowercase()
         {
             return c as isize;
         }

@@ -4,7 +4,6 @@
 use std::collections::HashMap;
 
 use crate::checklist::tick_effect;
-use crate::gostr;
 use crate::input::{
     ActionResult, Key, handle_unified_key, none, normal_mode_nav_binding, select, unified_key,
 };
@@ -612,10 +611,7 @@ fn tab_target(s: &State, dir: isize) -> Option<(Match, bool)> {
 
 /// Whether the query is the match's name, any case.
 fn locked_in(ctx: &TreeContext, m: &Match) -> bool {
-    gostr::equal_fold(
-        ctx.query_string().as_bytes(),
-        ctx.all_items[m.idx].name().as_bytes(),
-    )
+    ctx.query_string().to_lowercase() == ctx.all_items[m.idx].name().to_lowercase()
 }
 
 /// Completes the query to a match, or steps through the ranking from the
