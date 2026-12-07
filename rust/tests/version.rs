@@ -20,6 +20,21 @@ fn run(cmd: &mut Command) -> String {
     String::from_utf8(out.stdout).unwrap()
 }
 
+/// A file as the checkout's HEAD commits it. A world batch tests this crate with its
+/// manifests rewritten and the workspace's own Cargo.toml set aside (pipeline-templates
+/// world-workspace.mjs), so the working tree isn't the crate's files.
+fn committed(root: &Path, file: &str) -> Vec<u8> {
+    let mut cmd = git(root);
+    cmd.arg("show").arg(format!("HEAD:{file}"));
+    let out = cmd.output().unwrap_or_else(|e| panic!("{cmd:?}: {e}"));
+    assert!(
+        out.status.success(),
+        "{cmd:?} failed:\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    out.stdout
+}
+
 fn git(dir: &Path) -> Command {
     let mut cmd = Command::new("git");
     cmd.current_dir(dir)
@@ -62,12 +77,22 @@ fn a_git_dependency_sees_its_tag() {
     let _ = std::fs::remove_dir_all(&repo);
     let _ = std::fs::remove_dir_all(&app);
 
-    // The repository: the workspace manifest and lock, and the crate's tracked files.
-    let files = run(git(root).args(["ls-files", "-z", "--", "Cargo.toml", "Cargo.lock", "rust"]));
+    // The repository: the workspace manifest and lock, and the crate's files, as committed.
+    let files = run(git(root).args([
+        "ls-tree",
+        "-r",
+        "-z",
+        "--name-only",
+        "HEAD",
+        "--",
+        "Cargo.toml",
+        "Cargo.lock",
+        "rust",
+    ]));
     for file in files.split('\0').filter(|f| !f.is_empty()) {
         let to = repo.join(file);
         std::fs::create_dir_all(to.parent().unwrap()).unwrap();
-        std::fs::copy(root.join(file), &to).unwrap();
+        std::fs::write(&to, committed(root, file)).unwrap();
     }
     run(git(&repo).args(["init", "-q", "-b", "main"]));
     run(git(&repo).args(["add", "-A"]));
@@ -88,7 +113,7 @@ fn a_git_dependency_sees_its_tag() {
         ),
     )
     .unwrap();
-    std::fs::copy(root.join("Cargo.lock"), app.join("Cargo.lock")).unwrap();
+    std::fs::write(app.join("Cargo.lock"), committed(root, "Cargo.lock")).unwrap();
     std::fs::write(
         app.join("src/main.rs"),
         "fn main() { print!(\"{}\", fzt::host::ENGINE_VERSION); }\n",

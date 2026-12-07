@@ -1,6 +1,6 @@
 [package]
 name = "fzt"
-version = "0.2.138"
+version = "0.2.141"
 edition = "2024"
 description = "fzt in Rust: its engine, `:` palette, frame data and renderer"
 license = "MIT"
