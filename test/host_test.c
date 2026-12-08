@@ -76,7 +76,6 @@ static void the_palette_names_the_version(void) {
     struct fzt_host_frame f = {0};
     struct error err;
     CHECK(fzt_host_open(&h, STR(menu), &opts, STR("v1.2.3"), &f, &err) == status_ok);
-    key(&h, "char", ":", &f);
     key(&h, "char", "v", &f);
     key(&h, "char", "e", &f);
     key(&h, "char", "r", &f);
