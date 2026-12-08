@@ -33,7 +33,7 @@ static void opens_types_and_picks(void) {
     fzt_host_frame_json(&f, &json);
     fprintf(stderr, "%.*s\n", (int)json.len, fzt_str(&json).ptr);
     CHECK(str_starts_with(fzt_str(&json), STR("{\"rows\":[{\"name\":\"radio\",\"description\":\"\",\"depth\":0,"
-                                               "\"isFolder\":true,\"isSelected\":true,\"isTopMatch\":false,"
+                                               "\"isFolder\":true,\"isSelected\":true,\"isTopMatch\":true,"
                                                "\"nameMatchIndices\":null,\"descMatchIndices\":null,\"tags\":null,"
                                                "\"matchedTags\":null,\"keys\":null,\"checkbox\":false,\"ticked\":false}")));
     CHECK(contains(&json, "\"prompt\":{\"mode\":\"search\",\"icon\":\"\",\"scopePath\":null,\"query\":\"\""));
