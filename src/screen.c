@@ -185,6 +185,8 @@ void fzt_style_commands(struct buf *out, struct fzt_style st) {
 }
 
 void fzt_mem_screen_to_ansi(const struct fzt_mem_screen *m, struct buf *out) {
+    // ix/tui's commands write to a buf with its allocator; out may be fzt's {0}.
+    fzt_add(out, STR(""));
     for (int64_t y = 0; y < m->h; y++) {
         bool have_last = false;
         struct fzt_style last = {0};
