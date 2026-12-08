@@ -31,6 +31,8 @@ static void opens_types_and_picks(void) {
 
     struct buf json = {0};
     fzt_host_frame_json(&f, &json);
+    fprintf(stderr, "%.*s
+", (int)json.len, fzt_str(&json).ptr);
     CHECK(str_starts_with(fzt_str(&json), STR("{\"rows\":[{\"name\":\"radio\",\"description\":\"\",\"depth\":0,"
                                                "\"isFolder\":true,\"isSelected\":true,\"isTopMatch\":false,"
                                                "\"nameMatchIndices\":null,\"descMatchIndices\":null,\"tags\":null,"
