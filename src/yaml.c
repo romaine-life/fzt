@@ -208,7 +208,7 @@ static bool one_of(str s, const char *const *words) {
     return false;
 }
 
-static bool is_digit(char c) {
+static bool yaml_is_digit(char c) {
     return c >= '0' && c <= '9';
 }
 
@@ -268,22 +268,22 @@ static bool is_yaml_float(str s) {
     if (i < n && s.ptr[i] == '.') {
         i++;
         start = i;
-        while (i < n && is_digit(s.ptr[i])) i++;
+        while (i < n && yaml_is_digit(s.ptr[i])) i++;
         if (i == start) return false;
     } else {
         start = i;
-        while (i < n && is_digit(s.ptr[i])) i++;
+        while (i < n && yaml_is_digit(s.ptr[i])) i++;
         if (i == start) return false;
         if (i < n && s.ptr[i] == '.') {
             i++;
-            while (i < n && is_digit(s.ptr[i])) i++;
+            while (i < n && yaml_is_digit(s.ptr[i])) i++;
         }
     }
     if (i < n && (s.ptr[i] == 'e' || s.ptr[i] == 'E')) {
         i++;
         if (i < n && (s.ptr[i] == '-' || s.ptr[i] == '+')) i++;
         start = i;
-        while (i < n && is_digit(s.ptr[i])) i++;
+        while (i < n && yaml_is_digit(s.ptr[i])) i++;
         if (i == start) return false;
     }
     return i == n;
@@ -294,7 +294,7 @@ static bool parse_float(str s, double *f) {
     if (s.len == 0 || s.len > 400) return false;
     for (size_t i = 0; i < s.len; i++) {
         char c = s.ptr[i];
-        if (!(is_digit(c) || c == '.' || c == 'e' || c == 'E' || c == '+' || c == '-')) return false;
+        if (!(yaml_is_digit(c) || c == '.' || c == 'e' || c == 'E' || c == '+' || c == '-')) return false;
     }
     char text[401];
     memcpy(text, s.ptr, s.len);
@@ -324,7 +324,7 @@ static struct resolved resolve(str text) {
         if (parse_float(text, &r.f)) r.kind = resolved_float;
         return r;
     }
-    if (!(is_digit(first) || first == '+' || first == '-')) return r;
+    if (!(yaml_is_digit(first) || first == '+' || first == '-')) return r;
     struct buf plain = {0};
     for (size_t i = 0; i < text.len; i++) {
         if (text.ptr[i] != '_') fzt_add_byte(&plain, text.ptr[i]);
@@ -599,10 +599,10 @@ STATUS static enum status read_entries(const struct doc *d, size_t node, bool ge
 // `2006-1-2T15:4:5.999999999Z07:00`, the same with `t`, `2006-1-2 15:4:5.999999999` or `2006-1-2`.
 // Go's getnum: one digit, or two when the second is one.
 static bool num(str v, size_t *at, unsigned *out) {
-    if (*at >= v.len || !is_digit(v.ptr[*at])) return false;
+    if (*at >= v.len || !yaml_is_digit(v.ptr[*at])) return false;
     unsigned a = (unsigned)(v.ptr[*at] - '0');
     (*at)++;
-    if (*at < v.len && is_digit(v.ptr[*at])) {
+    if (*at < v.len && yaml_is_digit(v.ptr[*at])) {
         a = a * 10 + (unsigned)(v.ptr[*at] - '0');
         (*at)++;
     }
@@ -623,9 +623,9 @@ static bool clock(str v, size_t *at) {
     if (!num(v, at, &h) || !lit(v, at, ':') || !num(v, at, &m) || !lit(v, at, ':') || !num(v, at, &sec)) return false;
     if (h >= 24 || m >= 60 || sec >= 60) return false;
     // An optional fraction: a period or comma and digits.
-    if (*at + 1 < v.len && (v.ptr[*at] == '.' || v.ptr[*at] == ',') && is_digit(v.ptr[*at + 1])) {
+    if (*at + 1 < v.len && (v.ptr[*at] == '.' || v.ptr[*at] == ',') && yaml_is_digit(v.ptr[*at + 1])) {
         (*at)++;
-        while (*at < v.len && is_digit(v.ptr[*at])) (*at)++;
+        while (*at < v.len && yaml_is_digit(v.ptr[*at])) (*at)++;
     }
     return true;
 }
@@ -633,7 +633,7 @@ static bool clock(str v, size_t *at) {
 static bool zone(str v) {
     if (str_eq(v, STR("Z"))) return true;
     if (v.len != 6 || !(v.ptr[0] == '+' || v.ptr[0] == '-') || v.ptr[3] != ':') return false;
-    if (!is_digit(v.ptr[1]) || !is_digit(v.ptr[2]) || !is_digit(v.ptr[4]) || !is_digit(v.ptr[5])) return false;
+    if (!yaml_is_digit(v.ptr[1]) || !yaml_is_digit(v.ptr[2]) || !yaml_is_digit(v.ptr[4]) || !yaml_is_digit(v.ptr[5])) return false;
     int h = (v.ptr[1] - '0') * 10 + (v.ptr[2] - '0');
     int m = (v.ptr[4] - '0') * 10 + (v.ptr[5] - '0');
     return h <= 24 && m <= 60;
@@ -643,7 +643,7 @@ static bool is_yaml_timestamp(str s) {
     if (s.len < 5 || s.ptr[4] != '-') return false;
     unsigned year = 0;
     for (size_t i = 0; i < 4; i++) {
-        if (!is_digit(s.ptr[i])) return false;
+        if (!yaml_is_digit(s.ptr[i])) return false;
         year = year * 10 + (unsigned)(s.ptr[i] - '0');
     }
     size_t at = 5;
