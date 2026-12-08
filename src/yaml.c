@@ -302,7 +302,7 @@ static bool parse_go_int(str s, struct resolved *r) {
     }
     if (neg) {
         if (v > (uint64_t)INT64_MAX + 1) return false;
-    } else if (plus && v > (uint64_t)INT64_MAX) {
+    } else if (signed_plus && v > (uint64_t)INT64_MAX) {
         return false;
     }
     r->kind = resolved_int;

@@ -90,8 +90,8 @@ enum fzt_terminal_input_kind : uint8_t {
 };
 
 struct fzt_terminal_input {
-    struct fzt_terminal_key key;
     int64_t col, row;
+    struct fzt_terminal_key key;
     enum fzt_terminal_input_kind kind;
 };
 
