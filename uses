@@ -2,4 +2,5 @@
 ix/base
 ix/decl
 ix/platform
+ix/tui
 ix/uniseg

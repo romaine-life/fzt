@@ -12,6 +12,8 @@
 
 #include <stdint.h>
 
+struct platform_queue;
+
 // --- Lists ----------------------------------------------------------------------------------------
 
 struct fzt_strings {
@@ -1240,5 +1242,136 @@ void fzt_host_click(struct fzt_host *h, int64_t row, struct fzt_host_frame *f);
 void fzt_host_prompt(struct fzt_host *h, const struct fzt_host_prompt *p, struct fzt_host_frame *f);
 // Draws the menu as a terminal shows it, with the title's flash left out.
 void fzt_host_screen(struct fzt_host *h, struct fzt_session_frame *f);
+
+// --- Full screen in a terminal --------------------------------------------------------------------
+//
+// The menu drawn full screen, on this process's own terminal (opened by name, never through
+// standard input and output, so a caller that captures the output gets only the pick) or on a
+// served one: bytes out, keys handed in.
+
+// How the menu ended, or a pick an app running a loop is handed (Go: tui.Pick).
+struct fzt_terminal_pick {
+    // "select" (a menu item), "input" (an input leaf and its typed text), "command" (an app action,
+    // such as "synced") or "cancel".
+    struct buf kind;
+    // The picked item itself, for "select" and "input".
+    bool has_item;
+    struct fzt_item item;
+    // What was typed into an input leaf or a fzt_live_ask box.
+    struct buf text;
+    // The pick as text: the item's accept_nth fields (then a tab and the text, for an input leaf),
+    // or the command's action; "" on cancel. In a menu holding a checklist, each ticked row's
+    // follows, a line each.
+    struct buf output;
+    // The ticked rows of a menu holding a checklist, with a pick.
+    struct fzt_items items;
+};
+
+void fzt_terminal_pick_drop(struct fzt_terminal_pick *p);
+
+// Changes a running loop's menu from any thread. Each call is queued to the menu's thread, applied
+// in order, and followed by a redraw; a call after the menu ended is dropped.
+struct fzt_live {
+    struct platform_queue *queue;
+};
+
+// A function the menu's thread runs against its state: run, then drop (also when it never runs);
+// either may be null.
+struct fzt_live_call {
+    void (*run)(void *ctx, struct fzt_state *s);
+    void (*drop)(void *ctx);
+    void *ctx;
+};
+
+// A function the menu's thread runs on an event, until another replaces it; drop when replaced or
+// the menu ends. A null run is none.
+struct fzt_live_hook {
+    void (*run)(void *ctx);
+    void (*drop)(void *ctx);
+    void *ctx;
+};
+
+// Another handle to the same menu, for another thread; each is dropped with fzt_live_drop.
+void fzt_live_clone(const struct fzt_live *live, struct fzt_live *out);
+void fzt_live_drop(struct fzt_live *live);
+// Runs call against the menu's state, then redraws.
+void fzt_live_update(const struct fzt_live *live, struct fzt_live_call call);
+// Replaces the menu's items (taken), as a fresh start would, keeping the panel.
+void fzt_live_reload(const struct fzt_live *live, struct fzt_items *items);
+// Replaces the menu with other items under another config (both taken), keeping the panel: one
+// screen for a command's steps. Such a menu is one step of something: Escape clears what was
+// typed, then sends a "cancel" pick from any folder, and the title stays the app's.
+void fzt_live_show(const struct fzt_live *live, struct fzt_items *items, struct fzt_config *cfg);
+// Takes over the text box for one answer, filled with text, its first selected characters
+// selected. The answer comes as an "input" pick; Escape sends "cancel"; Enter on an empty box keeps
+// asking.
+void fzt_live_ask(const struct fzt_live *live, str hint, str text, int64_t selected);
+// Ends the menu: the loop returns once calls queued before it apply.
+void fzt_live_close(const struct fzt_live *live);
+// What Escape and Ctrl+C do while the menu is frozen: how an app lets the user give up waiting on
+// a command.
+void fzt_live_on_abort(const struct fzt_live *live, struct fzt_live_hook hook);
+// What runs on the menu's thread before it acts on a key or a click; keys dropped while frozen
+// don't count.
+void fzt_live_on_input(const struct fzt_live *live, struct fzt_live_hook hook);
+
+// An app that keeps the menu open: setup runs once before the first frame; on_pick gets every pick
+// with the menu still drawn (the pick is dropped after it returns: move out what you keep), and
+// the menu then returns to rest. Escape at the top hands it a cancel; it ends the menu with
+// fzt_live_close.
+struct fzt_terminal_app {
+    void *self;
+    void (*setup)(void *self, struct fzt_live *live);
+    void (*on_pick)(void *self, struct fzt_terminal_pick *pick, struct fzt_live *live);
+};
+
+// Opens the menu full screen over items with cfg (both taken), naming engine_version as fzt's
+// version, and sets how it ended in out.
+STATUS enum status fzt_terminal_run(struct fzt_items *items, struct fzt_config *cfg, str engine_version,
+                                    struct fzt_terminal_pick *out, struct error *err);
+// Opens the menu full screen for an app that stays open.
+STATUS enum status fzt_terminal_run_loop(struct fzt_items *items, struct fzt_config *cfg, str engine_version,
+                                         const struct fzt_terminal_app *app, struct error *err);
+
+// Where a served terminal's bytes go.
+struct fzt_served_output {
+    void *self;
+    enum status (*write)(void *self, str bytes, struct error *err);
+};
+
+// A terminal that isn't this process's own (Go: tui.RunOn's screen over a tcell.Tty): what the
+// menu draws is written to out as a terminal reads it, and what the terminal sends is handed in
+// through its struct fzt_served_input. fzt-automate's resident draws the world's menus on one.
+struct fzt_served {
+    struct platform_queue *queue;
+    int64_t cols, rows;
+    struct fzt_served_output out;
+};
+
+// What a served terminal sends the menu, from any thread.
+struct fzt_served_input {
+    struct platform_queue *queue;
+};
+
+// A served terminal cols by rows drawing into out, and the input that feeds it.
+void fzt_served_open(struct fzt_served *screen, struct fzt_served_input *input, int64_t cols, int64_t rows,
+                     struct fzt_served_output out);
+// Gives back a served terminal that was never run (a run takes it).
+void fzt_served_drop(struct fzt_served *screen);
+void fzt_served_input_clone(const struct fzt_served_input *input, struct fzt_served_input *out);
+void fzt_served_input_drop(struct fzt_served_input *input);
+// Bytes the terminal sent: keys, clicks and pastes, as a terminal sends them.
+void fzt_served_input(const struct fzt_served_input *input, str bytes);
+// The terminal is now cols by rows.
+void fzt_served_resize(const struct fzt_served_input *input, int64_t cols, int64_t rows);
+// The terminal has gone (its popup closed): the menu ends as cancelled.
+void fzt_served_hang_up(const struct fzt_served_input *input);
+// fzt_terminal_run and fzt_terminal_run_loop on a served terminal (taken) (Go: tui.RunOn,
+// tui.RunLoopOn).
+STATUS enum status fzt_terminal_run_on(struct fzt_served *screen, struct fzt_items *items, struct fzt_config *cfg,
+                                       str engine_version, struct fzt_terminal_pick *out, struct error *err);
+STATUS enum status fzt_terminal_run_loop_on(struct fzt_served *screen, struct fzt_items *items,
+                                            struct fzt_config *cfg, str engine_version,
+                                            const struct fzt_terminal_app *app, struct error *err);
 
 #endif

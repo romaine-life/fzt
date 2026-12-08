@@ -4,6 +4,7 @@
 
 #include "fzt.h"
 
+#include <tui_event.h>
 #include <uniseg.h>
 
 // Stable sort of n elements of size bytes by less (a merge sort: the Rust's sort_by is stable).
@@ -33,5 +34,25 @@ void fzt_scroll(struct fzt_context *ctx, size_t visible, int64_t space);
 // What Tab would complete the query (query, as text) with: the rest of the top match's name when
 // it starts with the query, case folded; set in out, false when there is none.
 bool fzt_name_ghost(const struct fzt_context *ctx, str query, struct buf *out);
+
+// The terminal loop's halves (terminal.c), for its tests.
+
+// A key as the engine takes it.
+struct fzt_terminal_key {
+    enum fzt_key key;
+    uint32_t ch;
+    bool shift;
+};
+
+// A terminal's key event as the engine takes it, as tcell hands keys over: Ctrl and a letter is
+// its Ctrl key (Ctrl+H Backspace, Ctrl+I Tab, Ctrl+M Enter), a shifted character comes without its
+// Shift, Shift+Tab is Backtab. False for a key's release.
+bool fzt_terminal_engine_key(struct tui_key_event ev, struct fzt_terminal_key *out);
+// The pick an action ends the menu with, if it ends it.
+bool fzt_terminal_ending_pick(str action, const struct fzt_result *r, struct fzt_terminal_pick *out);
+// An input leaf's prompt result as its pick: the selection, a tab, the text.
+bool fzt_terminal_input_pick(str pending, const struct fzt_item *item, str action, struct fzt_terminal_pick *out);
+// What a terminal is asked for while the menu is up, and what puts it back, appended.
+void fzt_terminal_modes(struct buf *on, struct buf *off);
 
 #endif
