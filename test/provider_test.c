@@ -99,7 +99,7 @@ static void dir_drop(struct buf *dir) {
 // --- The filesystem's folders ------------------------------------------------------------------------
 
 // A link at rel under dir to target (a path under dir), a folder's link when dir_link.
-static enum status make_link(const struct buf *dir, const char *target, const char *rel, bool dir_link) {
+STATUS static enum status make_link(const struct buf *dir, const char *target, const char *rel, bool dir_link) {
     struct buf t = {0}, l = {0};
     join(&t, dir, target);
     join(&l, dir, rel);
@@ -133,17 +133,19 @@ static void dir_provider_follows_links(void) {
     temp_dir(&dir);
     make_dir(&dir, "real");
     make_file(&dir, "file.txt");
-    // Links need Developer Mode or an elevated process on Windows; without, there is nothing to
-    // check here, as the Rust's test found.
-    if (make_link(&dir, "real", "dirlink", true) != status_ok) {
-        fprintf(stderr, "provider_test: dir_provider_follows_links SKIPPED: symbolic links unavailable here\n");
-        dir_drop(&dir);
-        return;
-    }
-    CHECK(make_link(&dir, "file.txt", "filelink", false) == status_ok);
+    // A folder's link is a junction on Windows, which needs no privilege, so it is made everywhere.
+    CHECK(make_link(&dir, "real", "dirlink", true) == status_ok);
+    // A file's link is a symbolic link, which Windows makes only with Developer Mode or elevation
+    // (kept off in the house): without, those rows aren't checked there, as the Rust's test found.
+    bool file_links = make_link(&dir, "file.txt", "filelink", false) == status_ok;
     // A link to nothing: made as a file link, as Go's os.Symlink makes one when its target isn't
     // there.
-    CHECK(make_link(&dir, "missing", "broken", false) == status_ok);
+    if (file_links) file_links = make_link(&dir, "missing", "broken", false) == status_ok;
+#ifdef _WIN32
+    if (!file_links) fprintf(stderr, "provider_test: dir_provider_follows_links' file links SKIPPED: Windows refused them\n");
+#else
+    CHECK(file_links);
+#endif
 
     struct fzt_dir_provider dp;
     fzt_dir_provider_init(&dp);
@@ -153,7 +155,8 @@ static void dir_provider_follows_links(void) {
         const char *name;
         bool has_children;
     } want[] = {{"real", true}, {"dirlink", true}, {"file.txt", false}, {"filelink", false}, {"broken", false}};
-    for (size_t w = 0; w < sizeof want / sizeof want[0]; w++) {
+    size_t wanted = file_links ? sizeof want / sizeof want[0] : 3;
+    for (size_t w = 0; w < wanted; w++) {
         bool found = false;
         for (size_t i = 0; i < rows.len; i++) {
             if (str_eq(fzt_str(&rows.items[i].fields.items[0]), str_from(want[w].name))) {
@@ -167,8 +170,10 @@ static void dir_provider_follows_links(void) {
     fzt_dir_provider_drop(&dp);
     // The links go first, so nothing is removed through them.
     remove_link(&dir, "dirlink", true);
-    remove_link(&dir, "filelink", false);
-    remove_link(&dir, "broken", false);
+    if (file_links) {
+        remove_link(&dir, "filelink", false);
+        remove_link(&dir, "broken", false);
+    }
     dir_drop(&dir);
 }
 
@@ -246,7 +251,7 @@ static void press(struct fzt_state *s, enum fzt_key key, uint32_t ch, const stru
 }
 
 static void type(struct fzt_state *s, const char *text, const struct fzt_config *cfg, const struct fzt_ints *sc) {
-    for (const char *c = text; *c != 0; c++) press(s, fzt_key_rune, (uint32_t)*c, cfg, sc);
+    for (size_t i = 0; text[i] != 0; i++) press(s, fzt_key_rune, (uint32_t)text[i], cfg, sc);
 }
 
 static void scope_folder(const struct fzt_state *s, struct buf *out) {

@@ -68,11 +68,56 @@ static void doc_drop(struct doc *d) {
 
 static size_t new_node(struct doc *d, enum node_kind kind) {
     FZT_PUSH(&d->nodes)->kind = kind;
-    return d->nodes.len - 1;
+    return fzt_size_sub(d->nodes.len, 1);
 }
 
-static str c_text(const yaml_char_t *s) {
-    return s == nullptr ? (str){"", 0} : str_from((const char *)s);
+// A name libyaml hands over (an anchor or a tag) ends in a zero; it is a piece of the input, so it
+// is never longer than limit, the input's length.
+static str c_text(const yaml_char_t *s, size_t limit) {
+    if (s == nullptr) return (str){"", 0};
+    size_t n = 0;
+    while (n < limit && s[n] != 0) n++;
+    return (str){(const char *)s, n};
+}
+
+// --- libyaml's events, their payloads read only for the event's own type (the house's tagged-union
+// rule; libyaml has no accessors of its own). Each copies the payload union out once its type is
+// checked.
+
+static bool event_scalar(const yaml_event_t *ev, str *value, str *anchor, str *tag, bool *plain, size_t limit) {
+    if (ev->type != YAML_SCALAR_EVENT) return false;
+    typeof(ev->data) data = ev->data;
+    *value = (str){(const char *)data.scalar.value, data.scalar.length};
+    *anchor = c_text(data.scalar.anchor, limit);
+    *tag = c_text(data.scalar.tag, limit);
+    *plain = data.scalar.style == YAML_PLAIN_SCALAR_STYLE;
+    return true;
+}
+
+// The anchor of a sequence's or mapping's start, or the anchor an alias names.
+static bool event_anchor(const yaml_event_t *ev, str *anchor, size_t limit) {
+    typeof(ev->data) data = ev->data;
+    switch (ev->type) {
+    case YAML_SEQUENCE_START_EVENT:
+        *anchor = c_text(data.sequence_start.anchor, limit);
+        return true;
+    case YAML_MAPPING_START_EVENT:
+        *anchor = c_text(data.mapping_start.anchor, limit);
+        return true;
+    case YAML_ALIAS_EVENT:
+        *anchor = c_text(data.alias.anchor, limit);
+        return true;
+    case YAML_NO_EVENT:
+    case YAML_STREAM_START_EVENT:
+    case YAML_STREAM_END_EVENT:
+    case YAML_DOCUMENT_START_EVENT:
+    case YAML_DOCUMENT_END_EVENT:
+    case YAML_SCALAR_EVENT:
+    case YAML_SEQUENCE_END_EVENT:
+    case YAML_MAPPING_END_EVENT:
+        return false;
+    }
+    return false;
 }
 
 // A finished node goes into what is open, or is the first document's root.
@@ -83,7 +128,7 @@ static void finish(struct doc *d, size_t node, str anchor) {
         a->node = node;
     }
     if (d->open.len > 0) {
-        size_t parent = d->open.items[d->open.len - 1];
+        size_t parent = d->open.items[fzt_size_sub(d->open.len, 1)];
         *FZT_PUSH(&d->nodes.items[parent].kids) = node;
         return;
     }
@@ -106,32 +151,39 @@ static void close_node(struct doc *d) {
     fzt_text_drop(&anchor);
 }
 
-static bool on_event(struct doc *d, const yaml_event_t *ev) {
+static bool on_event(struct doc *d, const yaml_event_t *ev, size_t limit) {
+    str anchor = {"", 0};
     switch (ev->type) {
     case YAML_DOCUMENT_START_EVENT:
         d->docs++;
         return true;
     case YAML_SCALAR_EVENT: {
+        str value;
+        str tag;
+        bool plain;
+        if (!event_scalar(ev, &value, &anchor, &tag, &plain, limit)) return true;
         size_t n = new_node(d, node_scalar);
         struct node *node = &d->nodes.items[n];
-        fzt_set(&node->text, (str){(const char *)ev->data.scalar.value, ev->data.scalar.length});
-        bool tagged_str = str_eq(c_text(ev->data.scalar.tag), STR("tag:yaml.org,2002:str"));
-        node->plain = ev->data.scalar.style == YAML_PLAIN_SCALAR_STYLE && !tagged_str;
-        finish(d, n, c_text(ev->data.scalar.anchor));
+        fzt_set(&node->text, value);
+        node->plain = plain && !str_eq(tag, STR("tag:yaml.org,2002:str"));
+        finish(d, n, anchor);
         return true;
     }
     case YAML_SEQUENCE_START_EVENT:
-        open_node(d, node_seq, c_text(ev->data.sequence_start.anchor));
+        (void)event_anchor(ev, &anchor, limit);
+        open_node(d, node_seq, anchor);
         return true;
     case YAML_MAPPING_START_EVENT:
-        open_node(d, node_map, c_text(ev->data.mapping_start.anchor));
+        (void)event_anchor(ev, &anchor, limit);
+        open_node(d, node_map, anchor);
         return true;
     case YAML_SEQUENCE_END_EVENT:
     case YAML_MAPPING_END_EVENT:
         close_node(d);
         return true;
     case YAML_ALIAS_EVENT: {
-        str name = c_text(ev->data.alias.anchor);
+        str name = {"", 0};
+        (void)event_anchor(ev, &name, limit);
         for (size_t i = d->anchors.len; i-- > 0;) {
             if (str_eq(fzt_str(&d->anchors.items[i].name), name)) {
                 finish(d, d->anchors.items[i].node, STR(""));
@@ -154,7 +206,7 @@ static bool on_event(struct doc *d, const yaml_event_t *ev) {
     return true;
 }
 
-static enum status parse(str content, struct doc *d, struct error *err) {
+STATUS static enum status parse(str content, struct doc *d, struct error *err) {
     yaml_parser_t parser;
     if (!yaml_parser_initialize(&parser)) {
         error_set(err, "parsing YAML: out of memory");
@@ -167,16 +219,16 @@ static enum status parse(str content, struct doc *d, struct error *err) {
         if (!yaml_parser_parse(&parser, &ev)) {
             if (parser.context != nullptr) {
                 error_set(err, "parsing YAML: %s %s at line %zu column %zu", parser.context, parser.problem,
-                          parser.problem_mark.line + 1, parser.problem_mark.column + 1);
+                          fzt_size_add(parser.problem_mark.line, 1), fzt_size_add(parser.problem_mark.column, 1));
             } else {
                 error_set(err, "parsing YAML: %s at line %zu column %zu",
-                          parser.problem != nullptr ? parser.problem : "bad input", parser.problem_mark.line + 1,
-                          parser.problem_mark.column + 1);
+                          parser.problem != nullptr ? parser.problem : "bad input",
+                          fzt_size_add(parser.problem_mark.line, 1), fzt_size_add(parser.problem_mark.column, 1));
             }
             st = status_failed;
             break;
         }
-        more = on_event(d, &ev);
+        more = on_event(d, &ev, content.len);
         yaml_event_delete(&ev);
     }
     yaml_parser_delete(&parser);
@@ -223,22 +275,22 @@ static int digit_value(char c) {
 static bool parse_go_int(str s, struct resolved *r) {
     if (s.len == 0) return false;
     bool neg = s.ptr[0] == '-';
-    bool plus = s.ptr[0] == '+';
-    str digits = (neg || plus) ? str_slice(s, 1, s.len - 1) : s;
+    bool signed_plus = s.ptr[0] == '+';
+    str digits = (neg || signed_plus) ? fzt_str_tail(s, 1) : s;
     unsigned radix = 10;
     str body = digits;
     if (digits.len >= 2 && digits.ptr[0] == '0' && (digits.ptr[1] == 'x' || digits.ptr[1] == 'X')) {
         radix = 16;
-        body = str_slice(digits, 2, digits.len - 2);
+        body = fzt_str_tail(digits, 2);
     } else if (digits.len >= 2 && digits.ptr[0] == '0' && (digits.ptr[1] == 'o' || digits.ptr[1] == 'O')) {
         radix = 8;
-        body = str_slice(digits, 2, digits.len - 2);
+        body = fzt_str_tail(digits, 2);
     } else if (digits.len >= 2 && digits.ptr[0] == '0' && (digits.ptr[1] == 'b' || digits.ptr[1] == 'B')) {
         radix = 2;
-        body = str_slice(digits, 2, digits.len - 2);
+        body = fzt_str_tail(digits, 2);
     } else if (digits.len > 1 && digits.ptr[0] == '0') {
         radix = 8;
-        body = str_slice(digits, 1, digits.len - 1);
+        body = fzt_str_tail(digits, 1);
     }
     if (body.len == 0) return false;
     uint64_t v = 0;
@@ -289,22 +341,6 @@ static bool is_yaml_float(str s) {
     return i == n;
 }
 
-// A decimal float, all of s or nothing (Rust's str::parse::<f64> on what reaches it).
-static bool parse_float(str s, double *f) {
-    if (s.len == 0 || s.len > 400) return false;
-    for (size_t i = 0; i < s.len; i++) {
-        char c = s.ptr[i];
-        if (!(yaml_is_digit(c) || c == '.' || c == 'e' || c == 'E' || c == '+' || c == '-')) return false;
-    }
-    char text[401];
-    memcpy(text, s.ptr, s.len);
-    text[s.len] = 0;
-    char *end = nullptr;
-    *f = strtod(text, &end);
-    // The text is ours and ends in the zero written above: all of it was read when that is next.
-    return end != nullptr && *end == 0;
-}
-
 static struct resolved resolve(str text) {
     static const char *const nulls[] = {"", "~", "null", "Null", "NULL", nullptr};
     static const char *const trues[] = {"true", "True", "TRUE", nullptr};
@@ -321,7 +357,7 @@ static struct resolved resolve(str text) {
     if (one_of(text, nans)) return (struct resolved){.kind = resolved_float, .f = NAN};
     char first = text.ptr[0];
     if (first == '.') {
-        if (parse_float(text, &r.f)) r.kind = resolved_float;
+        if (fzt_parse_decimal(text, &r.f)) r.kind = resolved_float;
         return r;
     }
     if (!(yaml_is_digit(first) || first == '+' || first == '-')) return r;
@@ -330,61 +366,9 @@ static struct resolved resolve(str text) {
         if (text.ptr[i] != '_') fzt_add_byte(&plain, text.ptr[i]);
     }
     str p = fzt_str(&plain);
-    if (!parse_go_int(p, &r) && is_yaml_float(p) && parse_float(p, &r.f)) r.kind = resolved_float;
+    if (!parse_go_int(p, &r) && is_yaml_float(p) && fzt_parse_decimal(p, &r.f)) r.kind = resolved_float;
     fzt_text_drop(&plain);
     return r;
-}
-
-// Go's strconv.FormatFloat(f, 'g', -1, 64) as yaml.v3 writes it.
-void fzt_format_float(struct buf *out, double f) {
-    if (isnan(f)) {
-        fzt_add(out, STR(".nan"));
-        return;
-    }
-    if (isinf(f)) {
-        fzt_add(out, f > 0 ? STR(".inf") : STR("-.inf"));
-        return;
-    }
-    if (f == 0) {
-        fzt_add(out, signbit(f) ? STR("-0") : STR("0"));
-        return;
-    }
-    // The shortest digits that read back as f.
-    char sci[64];
-    for (int prec = 0; prec < 17; prec++) {
-        (void)snprintf(sci, sizeof sci, "%.*e", prec, fabs(f));
-        if (strtod(sci, nullptr) == fabs(f)) break;
-    }
-    char digits[32];
-    size_t nd = 0;
-    size_t i = 0;
-    for (; sci[i] != 0 && sci[i] != 'e'; i++) {
-        if (sci[i] != '.') digits[nd++] = sci[i];
-    }
-    int exp = (int)strtol(&sci[i + 1], nullptr, 10);
-    if (f < 0) fzt_add_byte(out, '-');
-    if (exp < -4 || exp >= 6) {
-        fzt_add_byte(out, digits[0]);
-        if (nd > 1) {
-            fzt_add_byte(out, '.');
-            fzt_add(out, (str){&digits[1], nd - 1});
-        }
-        fzt_addf(out, "e%c%02d", exp < 0 ? '-' : '+', exp < 0 ? -exp : exp);
-        return;
-    }
-    int dp = exp + 1;
-    if (dp <= 0) {
-        fzt_add(out, STR("0."));
-        for (int k = 0; k < -dp; k++) fzt_add_byte(out, '0');
-        fzt_add(out, (str){digits, nd});
-    } else if ((size_t)dp >= nd) {
-        fzt_add(out, (str){digits, nd});
-        for (size_t k = nd; k < (size_t)dp; k++) fzt_add_byte(out, '0');
-    } else {
-        fzt_add(out, (str){digits, (size_t)dp});
-        fzt_add_byte(out, '.');
-        fzt_add(out, (str){&digits[dp], nd - (size_t)dp});
-    }
 }
 
 // --- Entries
@@ -440,7 +424,7 @@ static bool is_null(const struct node *n) {
 
 // A scalar read into a string field: its text, or with generic (under `children`) yaml.v3's
 // spelling of what it resolves to. Null leaves the field empty.
-static enum status string_field(const struct node *n, bool generic, struct buf *out, struct error *err) {
+STATUS static enum status string_field(const struct node *n, bool generic, struct buf *out, struct error *err) {
     if (n->kind != node_scalar) {
         error_set(err, "cannot unmarshal %s into string", kind_name(n));
         return status_failed;
@@ -479,7 +463,7 @@ static enum status string_field(const struct node *n, bool generic, struct buf *
     return status_ok;
 }
 
-static enum status bool_field(const struct node *n, bool *out, struct error *err) {
+STATUS static enum status bool_field(const struct node *n, bool *out, struct error *err) {
     if (n->kind != node_scalar) {
         error_set(err, "cannot unmarshal %s into bool", kind_name(n));
         return status_failed;
@@ -527,9 +511,9 @@ STATUS static enum status read_entry(const struct doc *d, size_t node, bool gene
     }
     struct fzt_strings seen = {0};
     enum status st = status_ok;
-    for (size_t k = 0; k + 1 < n->kids.len && st == status_ok; k += 2) {
+    for (size_t k = 0; fzt_size_add(k, 1) < n->kids.len && st == status_ok; k = fzt_size_add(k, 2)) {
         const struct node *key = &d->nodes.items[n->kids.items[k]];
-        const struct node *value = &d->nodes.items[n->kids.items[k + 1]];
+        const struct node *value = &d->nodes.items[n->kids.items[fzt_size_add(k, 1)]];
         if (key->kind != node_scalar) continue;
         str name = fzt_str(&key->text);
         if (fzt_strings_has(&seen, name)) {
@@ -574,7 +558,7 @@ STATUS static enum status read_entry(const struct doc *d, size_t node, bool gene
             fzt_text_drop(&tag);
         } else if (str_eq(name, STR("children"))) {
             e->has_children = !is_null(value);
-            e->children = n->kids.items[k + 1];
+            e->children = n->kids.items[fzt_size_add(k, 1)];
         }
     }
     fzt_strings_drop(&seen);
@@ -616,14 +600,14 @@ static bool lit(str v, size_t *at, char c) {
     return true;
 }
 
-static bool clock(str v, size_t *at) {
+static bool time_of_day(str v, size_t *at) {
     unsigned h = 0;
     unsigned m = 0;
     unsigned sec = 0;
     if (!num(v, at, &h) || !lit(v, at, ':') || !num(v, at, &m) || !lit(v, at, ':') || !num(v, at, &sec)) return false;
     if (h >= 24 || m >= 60 || sec >= 60) return false;
     // An optional fraction: a period or comma and digits.
-    if (*at + 1 < v.len && (v.ptr[*at] == '.' || v.ptr[*at] == ',') && yaml_is_digit(v.ptr[*at + 1])) {
+    if (fzt_size_add(*at, 1) < v.len && (v.ptr[*at] == '.' || v.ptr[*at] == ',') && yaml_is_digit(v.ptr[fzt_size_add(*at, 1)])) {
         (*at)++;
         while (*at < v.len && yaml_is_digit(v.ptr[*at])) (*at)++;
     }
@@ -656,8 +640,8 @@ static bool is_yaml_timestamp(str s) {
     if (day < 1 || day > days) return false;
     if (at == s.len) return true;
     char sep = s.ptr[at++];
-    if (sep == 'T' || sep == 't') return clock(s, &at) && zone(str_slice(s, at, s.len - at));
-    if (sep == ' ') return clock(s, &at) && at == s.len;
+    if (sep == 'T' || sep == 't') return time_of_day(s, &at) && zone(fzt_str_tail(s, at));
+    if (sep == ' ') return time_of_day(s, &at) && at == s.len;
     return false;
 }
 

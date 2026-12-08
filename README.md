@@ -70,10 +70,16 @@ Where the C differs from the Rust:
   mode isn't asked for (the parser reads both forms of the cursor keys). Colours 0 to 15 are written
   by number (`38;5;n`), as ix/tui writes every palette colour, not by their classic codes. A paste
   arrives whole and is handed to the menu as the keys it is made of, as tcell handed it over.
+- **The screen's ANSI text** (`fzt_mem_screen_to_ansi`, MemScreen.ToANSI) is written with ix/tui's
+  commands, as the terminal loop draws: a style is a reset, its colours, then its attributes, each
+  its own sequence, with palette colours by number, where the Rust wrote one combined SGR sequence.
+  It reads the same.
 - **The heartbeat** is gone: the Rust's loop also woke every 200 ms; the C wakes only for an event,
   a title's flash ending or the sync countdown (ORD-166).
 - **The loop's background loads** (the searched folders, the menu check) are waited for as the menu
-  ends, since the provider and the app's frontend aren't the loop's to keep alive.
+  ends, since the provider and the app's frontend aren't the loop's to keep alive; each is joined
+  as soon as its answer arrives. A load for a menu that a reload or another shown menu has replaced
+  is dropped as it arrives.
 
 ## Pieces
 
@@ -83,9 +89,12 @@ Where the C differs from the Rust:
   (`provider.c`).
 - `test/`: the Rust's tests, ported: `engine_test.c` (the inline tests of the engine's modules),
   `screen_test.c`, `draw_test.c` (`tests/draw.rs` and a drawn menu), `host_test.c`, `fill_test.c`
-  (`tests/fill.rs`), `provider_test.c` (`tests/provider.rs`) and `terminal_test.c` (`terminal.rs`'s
-  tests, but `the_console_gets_whole_characters`, whose writer ix/platform has, and a served menu
-  driven end to end).
+  (`tests/fill.rs`), `provider_test.c` (`tests/provider.rs`; `dir_provider_follows_links`' file links
+  are skipped where Windows refuses them, its folder link, a junction there, made everywhere) and
+  `terminal_test.c` (`terminal.rs`'s tests, but `the_console_gets_whole_characters`, whose writer
+  ix/platform has; `vt.rs`'s, from what a terminal sends to what the engine gets, through ix/tui's
+  parser, with kitty's protocol for the three `the_three_keyboard_protocols_carry_shift` read; and
+  a served menu driven end to end).
 - `outside.pin`: libyaml 0.2.5, pinned by URL and SHA-256 (kb c-world-outside-code), until the
   world's list of outside libraries takes it (ORD-154).
 - `prefix`: the prefix every non-static name carries, `fzt_` (and `FZT_` for macros).

@@ -2,6 +2,8 @@
 #include "../src/internal.h"
 #include "check.h"
 
+#include <tui.h>
+
 static bool snapshot_is(const struct fzt_mem_screen *m, const char *want) {
     struct buf out = {0};
     fzt_mem_screen_snapshot(m, &out);
@@ -28,7 +30,21 @@ static void a_wide_cluster_takes_two_cells_and_is_written_once(void) {
     CHECK(width_at(&m, 2) == 0);
     struct buf ansi = {0};
     fzt_mem_screen_to_ansi(&m, &ansi);
-    CHECK(str_eq(fzt_str(&ansi), STR("\x1b[0ma\x1b[0;1;93m🎵\x1b[0;48;5;236mb\x1b[0m  \x1b[0m")));
+    // A style's codes where the style changes (the wide cluster's second cell writes nothing), and a
+    // reset at the line's end; the codes are ix/tui's.
+    struct buf want = {0};
+    fzt_add(&want, STR(""));
+    fzt_style_commands(&want, (struct fzt_style){0});
+    fzt_add(&want, STR("a"));
+    fzt_style_commands(&want, (struct fzt_style){.fg = FZT_YELLOW, .attrs = FZT_BOLD});
+    fzt_add(&want, STR("🎵"));
+    fzt_style_commands(&want, (struct fzt_style){.bg = FZT_PROMPT_SURFACE_BG});
+    fzt_add(&want, STR("b"));
+    fzt_style_commands(&want, (struct fzt_style){0});
+    fzt_add(&want, STR("  "));
+    tui_cmd_set_attribute(&want, tui_attr_reset);
+    CHECK(str_eq(fzt_str(&ansi), fzt_str(&want)));
+    fzt_text_drop(&want);
     fzt_text_drop(&ansi);
     fzt_mem_screen_drop(&m);
 }

@@ -24,7 +24,7 @@
 // The prompt action of a fzt_live_ask question.
 #define ASK_ACTION "ask"
 // How often the menu is checked against the menu service, in seconds (Go: syncInterval).
-#define SYNC_INTERVAL (20 * 60)
+#define SYNC_INTERVAL ((int64_t)20 * 60)
 // A newer menu waits; the check failed (drawn red).
 #define SYNC_ICON "⟳"
 #define SYNC_FAILED_ICON "!"
@@ -288,6 +288,10 @@ struct ev {
     bool stale;
     bool failed;
     struct buf reason;
+    // A background thread's one event: the thread that sent it, and for a fill the menu it was
+    // loaded for (the loop's generation then).
+    uint64_t thread_id;
+    uint64_t generation;
 };
 
 static void ev_drop(struct ev *e) {
@@ -465,40 +469,12 @@ static bool cell_eq(const struct fzt_cell *a, const struct fzt_cell *b) {
     return str_eq(fzt_str(&a->text), fzt_str(&b->text)) && fzt_style_eq(a->style, b->style);
 }
 
-static struct tui_color term_color(fzt_color c) {
-    if (fzt_color_is_rgb(c)) {
-        return tui_rgb((uint8_t)((c >> 16U) & 0xffU), (uint8_t)((c >> 8U) & 0xffU), (uint8_t)(c & 0xffU));
-    }
-    uint8_t n;
-    if (fzt_color_index(c, &n)) return tui_indexed(n);
-    return TUI_RESET;
-}
-
-static void set_style(struct buf *out, struct fzt_style st) {
-    static const struct {
-        uint16_t bit;
-        enum tui_attribute attr;
-    } attrs[] = {
-        {FZT_BOLD, tui_attr_bold},
-        {FZT_DIM, tui_attr_dim},
-        {FZT_ITALIC, tui_attr_italic},
-        {FZT_UNDERLINE, tui_attr_underlined},
-        {FZT_REVERSE, tui_attr_reverse},
-        {FZT_STRIKETHROUGH, tui_attr_crossed_out},
-        {FZT_BLINK, tui_attr_slow_blink},
-    };
-    tui_cmd_set_attribute(out, tui_attr_reset);
-    tui_cmd_set_foreground(out, term_color(st.fg));
-    tui_cmd_set_background(out, term_color(st.bg));
-    for (size_t i = 0; i < sizeof attrs / sizeof attrs[0]; i++) {
-        if ((st.attrs & attrs[i].bit) != 0) tui_cmd_set_attribute(out, attrs[i].attr);
-    }
-}
-
 STATUS static enum status paint(struct painter *p, struct screen_io *io, struct fzt_state *s,
                                 const struct fzt_config *cfg, struct error *err) {
     int64_t w, h;
     if (io_size(io, &w, &h, err) != status_ok) return status_failed;
+    // The frame is the size a screen holds at most, which a terminal larger than that is drawn in.
+    fzt_mem_screen_fit(&w, &h);
     if (p->has_frame && p->frame.w == w && p->frame.h == h) {
         fzt_mem_screen_clear(&p->frame);
     } else {
@@ -538,7 +514,7 @@ STATUS static enum status paint(struct painter *p, struct screen_io *io, struct 
             }
             tui_cmd_move_to(&out, (uint16_t)x, (uint16_t)y);
             if (!styled || !fzt_style_eq(last, cell->style)) {
-                set_style(&out, cell->style);
+                fzt_style_commands(&out, cell->style);
                 last = cell->style;
                 styled = true;
             }
@@ -623,11 +599,12 @@ struct sync_job {
     const struct fzt_frontend *frontend;
     struct buf dir;
     struct platform_queue *queue;
+    uint64_t id;
 };
 
 static void sync_run(void *arg) {
     struct sync_job *job = arg;
-    struct ev e = {.kind = ev_synced};
+    struct ev e = {.kind = ev_synced, .thread_id = job->id};
     struct error err;
     if (job->frontend->check_menu_stale(job->frontend->self, fzt_str(&job->dir), &e.stale, &err) != status_ok) {
         e.failed = true;
@@ -639,15 +616,43 @@ static void sync_run(void *arg) {
     ALLOC_DROP(alloc_heap(), job, 1);
 }
 
-// The threads the loop started, joined as it ends.
-struct threads {
-    struct platform_thread **items;
-    size_t len;
-    size_t cap;
+// The threads the loop started. Each sends one event as it ends and is joined when that event is
+// handled; those still running when the menu ends are joined then.
+struct running {
+    uint64_t id;
+    struct platform_thread *thread;
 };
 
+struct threads {
+    struct running *items;
+    size_t len;
+    size_t cap;
+    uint64_t next_id;
+};
+
+// Starts run(job) on a thread of its own, its event to carry id; false when it couldn't start.
+static bool threads_start(struct threads *t, void (*run)(void *), void *job, const char *name, uint64_t id) {
+    struct platform_thread *thread = nullptr;
+    struct error err;
+    if (platform_thread_start(run, job, 0, name, &thread, &err) != status_ok) return false;
+    *FZT_PUSH(t) = (struct running){.id = id, .thread = thread};
+    return true;
+}
+
+// The thread that sent its last event: it has ended or is ending.
+static void threads_join_one(struct threads *t, uint64_t id) {
+    for (size_t i = 0; i < t->len; i++) {
+        if (t->items[i].id == id) {
+            platform_thread_join(t->items[i].thread);
+            t->items[i] = t->items[t->len - 1];
+            t->len--;
+            return;
+        }
+    }
+}
+
 static void threads_join(struct threads *t) {
-    for (size_t i = 0; i < t->len; i++) platform_thread_join(t->items[i]);
+    for (size_t i = 0; i < t->len; i++) platform_thread_join(t->items[i].thread);
     fzt_list_drop(t);
 }
 
@@ -677,11 +682,9 @@ static void init_sync_check(struct fzt_state *s, const struct fzt_config *cfg, s
     s->sync_next_check = last + SYNC_INTERVAL;
     if (fzt_now_ms() / 1000 < s->sync_next_check) return;
     struct sync_job *job = ALLOC(alloc_heap(), struct sync_job, 1);
-    *job = (struct sync_job){.frontend = cfg->frontend, .queue = platform_queue_ref(q)};
+    *job = (struct sync_job){.frontend = cfg->frontend, .queue = platform_queue_ref(q), .id = threads->next_id++};
     fzt_set(&job->dir, fzt_str(&cfg->config_dir));
-    struct platform_thread **t = FZT_PUSH(threads);
-    if (platform_thread_start(sync_run, job, 0, "fzt sync check", t, &err) != status_ok) {
-        threads->len--;
+    if (!threads_start(threads, sync_run, job, "fzt sync check", job->id)) {
         platform_queue_unref(job->queue);
         fzt_text_drop(&job->dir);
         ALLOC_DROP(alloc_heap(), job, 1);
@@ -706,7 +709,7 @@ static void cache_age(str config_dir, struct buf *out) {
     if (secs < 0) secs = 0;
     if (secs < 3600) {
         buf_format(out, "menu %lldm old", (long long)(secs / 60));
-    } else if (secs < 48 * 3600) {
+    } else if (secs < (int64_t)48 * 3600) {
         buf_format(out, "menu %lldh old", (long long)(secs / 3600));
     } else {
         buf_format(out, "menu %lld days old", (long long)(secs / 3600 / 24));
@@ -763,11 +766,13 @@ struct fill_job {
     const struct fzt_provider *provider;
     struct buf path;
     struct platform_queue *queue;
+    uint64_t id;
+    uint64_t generation;
 };
 
 static void fill_run(void *arg) {
     struct fill_job *job = arg;
-    struct ev e = {.kind = ev_fill, .path = job->path};
+    struct ev e = {.kind = ev_fill, .path = job->path, .thread_id = job->id, .generation = job->generation};
     job->provider->load_children(job->provider->self, fzt_str(&job->path), &e.items);
     ev_send(job->queue, &e);
     platform_queue_unref(job->queue);
@@ -795,7 +800,7 @@ static void strings_remove(struct fzt_strings *list, str s) {
 // Loads the provider's searched folders on threads of their own, each posting its rows back; a
 // folder still loading isn't asked again (Go: loadSearched).
 static void load_searched(const struct fzt_state *s, struct platform_queue *q, struct fzt_strings *loading,
-                          struct threads *threads) {
+                          uint64_t generation, struct threads *threads) {
     const struct fzt_provider *p = s->provider;
     if (p == nullptr || p->searched_folders == nullptr) return;
     struct fzt_strings paths = {0};
@@ -804,12 +809,10 @@ static void load_searched(const struct fzt_state *s, struct platform_queue *q, s
         str path = fzt_str(&paths.items[i]);
         if (strings_has(loading, path)) continue;
         struct fill_job *job = ALLOC(alloc_heap(), struct fill_job, 1);
-        *job = (struct fill_job){.provider = p, .queue = platform_queue_ref(q)};
+        *job = (struct fill_job){
+            .provider = p, .queue = platform_queue_ref(q), .id = threads->next_id++, .generation = generation};
         fzt_set(&job->path, path);
-        struct platform_thread **t = FZT_PUSH(threads);
-        struct error err;
-        if (platform_thread_start(fill_run, job, 0, "fzt fill", t, &err) != status_ok) {
-            threads->len--;
+        if (!threads_start(threads, fill_run, job, "fzt fill", job->id)) {
             platform_queue_unref(job->queue);
             fzt_text_drop(&job->path);
             ALLOC_DROP(alloc_heap(), job, 1);
@@ -843,7 +846,7 @@ static void events_drop(struct events *q) {
 
 static void parser_feed(struct parser *p, str bytes, bool more_may_follow, struct events *out) {
     for (size_t i = 0; i < bytes.len; i++) {
-        buf_put_byte(&p->pending, (uint8_t)bytes.ptr[i]);
+        buf_put_byte(&p->pending, (char)bytes.ptr[i]);
         struct tui_parsed parsed;
         // Every byte is parsed as if more may follow, so a lone Escape waits for its sequence's
         // rest as tcell's does, until the deadline.
@@ -874,6 +877,59 @@ static void parser_esc_timeout(struct parser *p, struct events *out) {
     buf_drop(&rest);
 }
 
+// What a terminal event hands the engine, appended: a key (none for a release), a left click, the
+// wheel, or a paste's characters as the keys they are, as tcell hands a paste over. Other buttons,
+// releases, motion, focus and resizes hand it nothing.
+static void event_inputs(const struct tui_event *e, struct fzt_terminal_inputs *out) {
+    switch (e->kind) {
+    case tui_event_key: {
+        struct fzt_terminal_key k;
+        if (fzt_terminal_engine_key(e->key, &k)) {
+            *FZT_PUSH(out) = (struct fzt_terminal_input){.kind = fzt_terminal_input_key, .key = k};
+        }
+        return;
+    }
+    case tui_event_mouse: {
+        const struct tui_mouse_event *m = &e->mouse;
+        if (m->kind == tui_mouse_down && m->button == tui_mouse_left) {
+            *FZT_PUSH(out) = (struct fzt_terminal_input){
+                .kind = fzt_terminal_input_click, .col = m->column, .row = m->row};
+        } else if (m->kind == tui_mouse_scroll_up) {
+            *FZT_PUSH(out) = (struct fzt_terminal_input){.kind = fzt_terminal_input_wheel_up};
+        } else if (m->kind == tui_mouse_scroll_down) {
+            *FZT_PUSH(out) = (struct fzt_terminal_input){.kind = fzt_terminal_input_wheel_down};
+        }
+        return;
+    }
+    case tui_event_paste: {
+        str text = buf_str(&e->paste);
+        size_t at = 0;
+        while (at < text.len) {
+            *FZT_PUSH(out) = (struct fzt_terminal_input){
+                .kind = fzt_terminal_input_key, .key = paste_key(fzt_utf8_next(text, &at))};
+        }
+        return;
+    }
+    case tui_event_resize:
+    case tui_event_focus_gained:
+    case tui_event_focus_lost:
+        return;
+    }
+}
+
+bool fzt_terminal_scan(str bytes, bool wait_over, struct fzt_terminal_inputs *out) {
+    struct parser p = {0};
+    buf_init(&p.pending, alloc_heap());
+    struct events q = {0};
+    parser_feed(&p, bytes, true, &q);
+    if (wait_over) parser_esc_timeout(&p, &q);
+    for (size_t i = 0; i < q.len; i++) event_inputs(&q.items[i], out);
+    bool waiting = p.pending.len > 0;
+    events_drop(&q);
+    buf_drop(&p.pending);
+    return waiting;
+}
+
 // ---- the loop
 
 struct pick_sink {
@@ -896,6 +952,10 @@ struct loop {
     bool stepped;
     struct fzt_live_hook abort;
     struct fzt_live_hook input;
+    // The searched folders loading, and which menu they load for: a reload or another menu shown
+    // starts a new generation, and what the last one loads is dropped as it arrives.
+    struct fzt_strings loading;
+    uint64_t generation;
 };
 
 static void hook_set(struct fzt_live_hook *slot, struct fzt_live_hook *with) {
@@ -906,6 +966,12 @@ static void hook_set(struct fzt_live_hook *slot, struct fzt_live_hook *with) {
 
 static void hook_run(struct fzt_live_hook *h) {
     if (h->run != nullptr) h->run(h->ctx);
+}
+
+static void new_generation(struct loop *l) {
+    l->generation++;
+    fzt_strings_drop(&l->loading);
+    l->loading = (struct fzt_strings){0};
 }
 
 static void clear_input_item(struct loop *l) {
@@ -1015,17 +1081,16 @@ static bool on_key(struct loop *l, struct fzt_terminal_key k) {
 }
 
 // A mouse report on frame row y of a frame h tall. True ends the menu.
-static bool on_mouse(struct loop *l, const struct tui_mouse_event *m, int64_t h) {
+// What an input does. True ends the menu.
+static bool on_input(struct loop *l, const struct fzt_terminal_input *in, int64_t h) {
+    if (in->kind == fzt_terminal_input_key) return on_key(l, in->key);
     struct fzt_state *s = &l->s;
-    bool click = m->kind == tui_mouse_down && m->button == tui_mouse_left;
-    bool up = m->kind == tui_mouse_scroll_up;
-    bool down = m->kind == tui_mouse_scroll_down;
-    // The left button, or the wheel up or down.
-    if (!click && !up && !down) return false;
     if (s->edit_mode.len > 0 || s->frozen) return false;
     hook_run(&l->input);
-    struct fzt_result r = click ? fzt_click_unified_row_result(s, m->row, &l->cfg, h)
-                                : fzt_handle_unified_key(s, up ? fzt_key_up : fzt_key_down, 0, false, &l->cfg, &l->sc);
+    struct fzt_result r = in->kind == fzt_terminal_input_click
+                              ? fzt_click_unified_row_result(s, in->row, &l->cfg, h)
+                              : fzt_handle_unified_key(s, in->kind == fzt_terminal_input_wheel_up ? fzt_key_up : fzt_key_down,
+                                                       0, false, &l->cfg, &l->sc);
     struct buf pending = {0};
     pending_input(s, &pending);
     bool done = finish_action(l, &r, fzt_str(&pending));
@@ -1036,31 +1101,16 @@ static bool on_mouse(struct loop *l, const struct tui_mouse_event *m, int64_t h)
 
 // What a terminal event does. True ends the menu.
 static bool on_term_event(struct loop *l, struct tui_event *e, int64_t h, struct painter *painter) {
-    switch (e->kind) {
-    case tui_event_key: {
-        struct fzt_terminal_key k;
-        return fzt_terminal_engine_key(e->key, &k) && on_key(l, k);
-    }
-    case tui_event_mouse:
-        return on_mouse(l, &e->mouse, h);
-    case tui_event_paste: {
-        // A paste's keys arrive as keys, as tcell gives them.
-        str text = buf_str(&e->paste);
-        size_t at = 0;
-        while (at < text.len) {
-            if (on_key(l, paste_key(fzt_utf8_next(text, &at)))) return true;
-        }
-        return false;
-    }
-    case tui_event_resize:
+    if (e->kind == tui_event_resize) {
         painter_invalidate(painter);
         return false;
-    case tui_event_focus_gained:
-    case tui_event_focus_lost:
-        // Focus changes mean nothing to the menu.
-        return false;
     }
-    return false;
+    struct fzt_terminal_inputs inputs = {0};
+    event_inputs(e, &inputs);
+    bool done = false;
+    for (size_t i = 0; i < inputs.len && !done; i++) done = on_input(l, &inputs.items[i], h);
+    fzt_list_drop(&inputs);
+    return done;
 }
 
 // A fzt_live call. True ends the menu.
@@ -1070,11 +1120,13 @@ static bool on_live(struct loop *l, struct ev *e) {
         if (e->call.run != nullptr) e->call.run(e->call.ctx, &l->s);
         return false;
     case live_reload:
+        new_generation(l);
         renew_state(&l->s, &l->sc, &e->items, &l->cfg, l->version);
         clear_input_item(l);
         l->asking = false;
         return false;
     case live_show:
+        new_generation(l);
         fzt_config_drop(&l->cfg);
         l->cfg = e->cfg;
         e->cfg = (struct fzt_config){0};
@@ -1118,14 +1170,13 @@ STATUS static enum status session_loop(struct screen_io *io, struct platform_que
     struct parser parser = {0};
     buf_init(&parser.pending, alloc_heap());
     struct events queued = {0};
-    struct fzt_strings loading = {0};
     bool was_searching = false;
     enum status st = status_ok;
     bool done = false;
 
     while (!done) {
         bool searching = l.s.contexts.len == 1 && fzt_top(&l.s)->query.len > 0;
-        if (searching && !was_searching) load_searched(&l.s, q, &loading, &threads);
+        if (searching && !was_searching) load_searched(&l.s, q, &l.loading, l.generation, &threads);
         was_searching = searching;
         // The menu is drawn before each event, as the Go loop draws before each poll: drawing
         // scrolls, and the next key or click reads that.
@@ -1189,10 +1240,14 @@ STATUS static enum status session_loop(struct screen_io *io, struct platform_que
             done = on_live(&l, &e);
             break;
         case ev_fill:
-            strings_remove(&loading, fzt_str(&e.path));
-            (void)fzt_fill_folder(&l.s, fzt_str(&e.path), &e.items, &l.cfg, &l.sc);
+            threads_join_one(&threads, e.thread_id);
+            if (e.generation == l.generation) {
+                strings_remove(&l.loading, fzt_str(&e.path));
+                (void)fzt_fill_folder(&l.s, fzt_str(&e.path), &e.items, &l.cfg, &l.sc);
+            }
             break;
         case ev_synced:
+            threads_join_one(&threads, e.thread_id);
             apply_sync_check(&l.s, &l.cfg, &e);
             break;
         case ev_hung_up:
@@ -1221,7 +1276,7 @@ STATUS static enum status session_loop(struct screen_io *io, struct platform_que
     while (platform_queue_try_recv(q, &left)) ev_drop(&left);
     events_drop(&queued);
     buf_drop(&parser.pending);
-    fzt_strings_drop(&loading);
+    fzt_strings_drop(&l.loading);
     painter_drop(&painter);
     clear_input_item(&l);
     fzt_text_drop(&l.ask_hint);

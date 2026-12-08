@@ -190,7 +190,7 @@ static const struct {
 };
 
 // The engine's key for a key event; an error for one it doesn't know.
-static enum status engine_key(const struct fzt_key_event *ev, enum fzt_key *key, uint32_t *ch, struct error *err) {
+STATUS static enum status engine_key(const struct fzt_key_event *ev, enum fzt_key *key, uint32_t *ch, struct error *err) {
     str k = fzt_str(&ev->key);
     if (str_eq(k, STR("char"))) {
         str c = fzt_str(&ev->ch);

@@ -4,6 +4,7 @@
 
 #include "fzt.h"
 
+#include <stdckdint.h>
 #include <tui_event.h>
 #include <uniseg.h>
 
@@ -15,6 +16,8 @@ void fzt_stable_sort(void *items, size_t n, size_t size, bool (*less)(const void
 struct fzt_rgb fzt_xterm_rgb(uint8_t n);
 // Go's strconv.FormatFloat(f, 'g', -1, 64), as yaml.v3 writes a float (appended).
 void fzt_format_float(struct buf *out, double f);
+// A decimal float, all of s or nothing (number.c).
+bool fzt_parse_decimal(str s, double *f);
 
 // The `/` pop-up's half of key handling (keys.c).
 bool fzt_opens_key_popup(const struct fzt_state *s, enum fzt_key key, uint32_t ch);
@@ -35,6 +38,31 @@ void fzt_scroll(struct fzt_context *ctx, size_t visible, int64_t space);
 // it starts with the query, case folded; set in out, false when there is none.
 bool fzt_name_ghost(const struct fzt_context *ctx, str query, struct buf *out);
 
+// --- Sizes in counter files, overflow-checked (the counter's rule, kb c-world-zones-and-rules). No real
+// input reaches an overflow, so one is a fault.
+
+static inline size_t fzt_size_add(size_t a, size_t b) {
+    size_t r;
+    if (ckd_add(&r, a, b)) fault("fzt: a size past SIZE_MAX");
+    return r;
+}
+
+static inline size_t fzt_size_sub(size_t a, size_t b) {
+    size_t r;
+    if (ckd_sub(&r, a, b)) fault("fzt: a size below zero");
+    return r;
+}
+
+// s from byte at on.
+static inline str fzt_str_tail(str s, size_t at) {
+    return str_slice(s, at, fzt_size_sub(s.len, at));
+}
+
+// A style as ix/tui's commands, appended: a reset, the colours, then the attributes (screen.c).
+void fzt_style_commands(struct buf *out, struct fzt_style st);
+// w and h as a screen holds them: 1 to 500 columns and 1 to 200 rows.
+void fzt_mem_screen_fit(int64_t *w, int64_t *h);
+
 // The terminal loop's halves (terminal.c), for its tests.
 
 // A key as the engine takes it.
@@ -52,6 +80,31 @@ bool fzt_terminal_engine_key(struct tui_key_event ev, struct fzt_terminal_key *o
 bool fzt_terminal_ending_pick(str action, const struct fzt_result *r, struct fzt_terminal_pick *out);
 // An input leaf's prompt result as its pick: the selection, a tab, the text.
 bool fzt_terminal_input_pick(str pending, const struct fzt_item *item, str action, struct fzt_terminal_pick *out);
+// What the loop hands the engine for something a terminal sent: a key, a left click on a cell, or
+// the wheel turned up or down (which move as Up and Down do).
+enum fzt_terminal_input_kind : uint8_t {
+    fzt_terminal_input_key,
+    fzt_terminal_input_click,
+    fzt_terminal_input_wheel_up,
+    fzt_terminal_input_wheel_down,
+};
+
+struct fzt_terminal_input {
+    struct fzt_terminal_key key;
+    int64_t col, row;
+    enum fzt_terminal_input_kind kind;
+};
+
+struct fzt_terminal_inputs {
+    struct fzt_terminal_input *items;
+    size_t len;
+    size_t cap;
+};
+
+// What bytes a terminal sent hand the engine, as the loop hands it over, appended to out. True when
+// a lone Escape is left waiting for the rest of a sequence; with wait_over the wait has ended, and
+// what waited is read as it stands.
+bool fzt_terminal_scan(str bytes, bool wait_over, struct fzt_terminal_inputs *out);
 // What a terminal is asked for while the menu is up, and what puts it back, appended.
 void fzt_terminal_modes(struct buf *on, struct buf *off);
 

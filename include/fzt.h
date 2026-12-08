@@ -250,11 +250,30 @@ void fzt_parse_ansi(struct fzt_styled *out, str s);
 
 // One menu row. fields[0] is its name, fields[1] its description.
 struct fzt_item {
-    struct fzt_strings fields;
     int64_t depth;
-    struct fzt_indexes children;
     // The parent's index in all_items, -1 at the top.
     int64_t parent_idx;
+    // One of the item editor's property rows (is_property): property_key of the item at property_of.
+    int64_t property_of;
+    struct fzt_strings fields;
+    struct fzt_indexes children;
+    // Its tags; has_tags false where the Go fzt's is nil.
+    struct fzt_strings tags;
+    // A `/` pop-up row's keys, drawn as keycaps (has_keys).
+    struct fzt_strings keys;
+    // Each field in its own colours, from ANSI in the input; empty where none.
+    struct fzt_styled_fields styled_fields;
+    // Its path from the root, `a › b`.
+    struct buf path;
+    struct buf input;
+    // What picking it does (has_action): kind "url", "command", "function", or "key" for a `/`
+    // pop-up row.
+    struct buf action_kind;
+    struct buf action_target;
+    struct buf display_condition;
+    // What it stands for beyond its name, such as a file's full path.
+    struct buf original;
+    struct buf property_key;
     // A folder: Enter goes in.
     bool has_children;
     // Left out of the tree view; still searched.
@@ -262,36 +281,18 @@ struct fzt_item {
     // Out of the tree; kept so indices stay valid.
     bool dropped;
     bool quick;
-    // Its path from the root, `a › b`.
-    struct buf path;
-    struct buf input;
-    // What picking it does: kind "url", "command", "function", or "key" for a `/` pop-up row.
     bool has_action;
-    struct buf action_kind;
-    struct buf action_target;
-    struct buf display_condition;
-    int64_t property_of;
-    // Its tags; has_tags false where the Go fzt's is nil.
     bool has_tags;
-    struct fzt_strings tags;
     bool tag_default;
     bool checklist;
     bool ticked;
     bool injected;
-    // A `/` pop-up row's keys, drawn as keycaps.
     bool has_keys;
-    struct fzt_strings keys;
     // One of the `:` palette's own rows.
     bool palette;
     // A leaf drawn with the folder icon.
     bool is_dir;
-    // What it stands for beyond its name, such as a file's full path.
-    struct buf original;
-    // One of the item editor's property rows: property_key of the item at property_of.
     bool is_property;
-    struct buf property_key;
-    // Each field in its own colours, from ANSI in the input; empty where none.
-    struct fzt_styled_fields styled_fields;
 };
 
 struct fzt_items {
@@ -446,10 +447,10 @@ enum fzt_key : uint8_t {
 
 // A key press: which key, the character for fzt_key_rune, and Shift.
 struct fzt_key_press {
-    enum fzt_key key;
-    uint32_t ch;
-    bool shift;
     const char *label; // the keycap
+    uint32_t ch;
+    enum fzt_key key;
+    bool shift;
 };
 
 struct fzt_key_presses {
@@ -637,55 +638,57 @@ struct fzt_panel {
 
 // The context stack and what applies across it.
 struct fzt_state {
-    struct fzt_contexts contexts;
-    bool cancelled;
-    struct fzt_strings version_registry;
-    struct buf title_override;
-    int32_t title_style;
-    struct fzt_command_items frontend_commands;
-    struct buf frontend_name;
-    struct buf frontend_version;
-    bool hide_palette;
-    bool scoped_view;
-    bool tag_mode;
-    struct buf identity_label;
-    bool sync_timer_shown;
-    struct buf edit_mode;
-    bool dirty;
-    struct fzt_strings env_tags;
-    bool frozen;
-    bool states_banner_on;
-    struct buf last_action_preview;
-    bool title_until_key;
-    struct buf prompt_mode;
-    struct buf prompt_action;
-    bool has_prompt_icon;
-    uint32_t prompt_icon;
-    struct buf prompt_placeholder;
-    struct fzt_runes prompt_query;
     int64_t prompt_cursor;
     int64_t prompt_selected;
     // Until when (unix milliseconds) the title flashes.
     int64_t pulse_until;
-    // An icon at the border's top right: a newer menu on the server, or `!`.
-    struct buf sync_icon;
     // When the next sync check is due (unix seconds).
     int64_t sync_next_check;
-    struct fzt_panel panel;
-    // Rows (by path) whose last run printed more than the panel holds.
-    struct fzt_strings overruns;
     const struct fzt_provider *provider;
-    // The item editor: the text being typed, the row it renames and its old text.
-    struct fzt_runes edit_buffer;
+    // The row the item editor renames (its text being typed is edit_buffer, its old text
+    // edit_orig_name).
     int64_t edit_target_idx;
-    struct buf edit_orig_name;
-    // The row the item editor is inspecting and its temporary property rows.
-    bool has_inspect_target;
+    // The row the item editor is inspecting (has_inspect_target) and its temporary property rows
+    // (inspect_item_idxs).
     size_t inspect_target;
-    struct fzt_indexes inspect_item_idxs;
-    struct buf config_dir;
     int64_t menu_version;
     const struct fzt_frontend *frontend;
+    struct fzt_contexts contexts;
+    struct fzt_strings version_registry;
+    struct fzt_command_items frontend_commands;
+    struct fzt_strings env_tags;
+    struct fzt_runes prompt_query;
+    // Rows (by path) whose last run printed more than the panel holds.
+    struct fzt_strings overruns;
+    struct fzt_runes edit_buffer;
+    struct fzt_indexes inspect_item_idxs;
+    struct buf title_override;
+    struct buf frontend_name;
+    struct buf frontend_version;
+    struct buf identity_label;
+    struct buf edit_mode;
+    struct buf last_action_preview;
+    struct buf prompt_mode;
+    struct buf prompt_action;
+    struct buf prompt_placeholder;
+    // An icon at the border's top right: a newer menu on the server, or `!`.
+    struct buf sync_icon;
+    struct fzt_panel panel;
+    struct buf edit_orig_name;
+    struct buf config_dir;
+    int32_t title_style;
+    uint32_t prompt_icon;
+    bool cancelled;
+    bool hide_palette;
+    bool scoped_view;
+    bool tag_mode;
+    bool sync_timer_shown;
+    bool dirty;
+    bool frozen;
+    bool states_banner_on;
+    bool title_until_key;
+    bool has_prompt_icon;
+    bool has_inspect_target;
 };
 
 void fzt_state_drop(struct fzt_state *s);
@@ -1202,7 +1205,9 @@ struct fzt_pick {
 
 void fzt_pick_drop(struct fzt_pick *p);
 
-// What to draw, and the pick once there is one.
+// What to draw, and the pick once there is one. Every fzt_host_* call that answers a frame first
+// gives back what f held, so f starts zeroed ({0}) and is then handed in again from call to call;
+// fzt_host_frame_drop gives back the last.
 struct fzt_host_frame {
     struct fzt_visible_rows rows;
     struct fzt_prompt_state prompt;
@@ -1301,6 +1306,8 @@ void fzt_live_reload(const struct fzt_live *live, struct fzt_items *items);
 // Replaces the menu with other items under another config (both taken), keeping the panel: one
 // screen for a command's steps. Such a menu is one step of something: Escape clears what was
 // typed, then sends a "cancel" pick from any folder, and the title stays the app's.
+// A config's provider and frontend are used until the loop returns, the replaced one's too: a load
+// started for it may still be running.
 void fzt_live_show(const struct fzt_live *live, struct fzt_items *items, struct fzt_config *cfg);
 // Takes over the text box for one answer, filled with text, its first selected characters
 // selected. The answer comes as an "input" pick; Escape sends "cancel"; Enter on an empty box keeps

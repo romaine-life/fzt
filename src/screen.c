@@ -2,6 +2,8 @@
 // the in-memory screen a headless session draws into, and its ANSI text, which the browser reads.
 #include "internal.h"
 
+#include <tui.h>
+
 static void mem_set_content(void *self, int64_t x, int64_t y, str cluster, struct fzt_style style) {
     fzt_mem_screen_set_content(self, x, y, cluster, style);
 }
@@ -28,8 +30,14 @@ static int64_t clamp(int64_t v, int64_t lo, int64_t hi) {
     return v < lo ? lo : v > hi ? hi : v;
 }
 
+void fzt_mem_screen_fit(int64_t *w, int64_t *h) {
+    *w = clamp(*w, 1, 500);
+    *h = clamp(*h, 1, 200);
+}
+
 void fzt_mem_screen_init(struct fzt_mem_screen *m, int64_t w, int64_t h) {
-    *m = (struct fzt_mem_screen){.w = clamp(w, 1, 500), .h = clamp(h, 1, 200)};
+    fzt_mem_screen_fit(&w, &h);
+    *m = (struct fzt_mem_screen){.w = w, .h = h};
     size_t n = (size_t)(m->w * m->h);
     m->cells = ALLOC_ZEROED(alloc_heap(), struct fzt_cell, n);
     for (size_t i = 0; i < n; i++) fzt_set(&m->cells[i].text, STR(" "));
@@ -145,41 +153,35 @@ void fzt_mem_screen_styled_snapshot(const struct fzt_mem_screen *m, struct buf *
     }
 }
 
-static void color_sgr(struct buf *out, fzt_color c, bool fg) {
-    if (c == FZT_COLOR_DEFAULT) return;
+// A style as ix/tui's commands: a reset, the colours, then the attributes.
+static struct tui_color term_color(fzt_color c) {
     if (fzt_color_is_rgb(c)) {
-        fzt_addf(out, ";%d;2;%u;%u;%u", fg ? 38 : 48, (unsigned)(uint8_t)(c >> 16U), (unsigned)(uint8_t)(c >> 8U),
-                 (unsigned)(uint8_t)c);
-        return;
+        return tui_rgb((uint8_t)((c >> 16U) & 0xffU), (uint8_t)((c >> 8U) & 0xffU), (uint8_t)(c & 0xffU));
     }
-    uint8_t idx = 0;
-    (void)fzt_color_index(c, &idx);
-    if (idx <= 7) {
-        fzt_addf(out, ";%u", (fg ? 30U : 40U) + idx);
-    } else if (idx <= 15) {
-        fzt_addf(out, ";%u", (fg ? 90U : 100U) + idx - 8U);
-    } else {
-        fzt_addf(out, ";%d;5;%u", fg ? 38 : 48, (unsigned)idx);
-    }
+    uint8_t n;
+    if (fzt_color_index(c, &n)) return tui_indexed(n);
+    return TUI_RESET;
 }
 
-// A whole SGR sequence for a style: a reset, then its attributes and colours.
-static void sgr(struct buf *out, struct fzt_style st) {
+void fzt_style_commands(struct buf *out, struct fzt_style st) {
     static const struct {
         uint16_t bit;
-        char code;
-    } attrs[] = {{FZT_BOLD, '1'},    {FZT_DIM, '2'},     {FZT_ITALIC, '3'},
-                 {FZT_UNDERLINE, '4'}, {FZT_REVERSE, '7'}, {FZT_STRIKETHROUGH, '9'}};
-    fzt_add(out, STR("\x1b[0"));
+        enum tui_attribute attr;
+    } attrs[] = {
+        {FZT_BOLD, tui_attr_bold},
+        {FZT_DIM, tui_attr_dim},
+        {FZT_ITALIC, tui_attr_italic},
+        {FZT_UNDERLINE, tui_attr_underlined},
+        {FZT_REVERSE, tui_attr_reverse},
+        {FZT_STRIKETHROUGH, tui_attr_crossed_out},
+        {FZT_BLINK, tui_attr_slow_blink},
+    };
+    tui_cmd_set_attribute(out, tui_attr_reset);
+    tui_cmd_set_foreground(out, term_color(st.fg));
+    tui_cmd_set_background(out, term_color(st.bg));
     for (size_t i = 0; i < sizeof attrs / sizeof attrs[0]; i++) {
-        if ((st.attrs & attrs[i].bit) != 0) {
-            fzt_add_byte(out, ';');
-            fzt_add_byte(out, attrs[i].code);
-        }
+        if ((st.attrs & attrs[i].bit) != 0) tui_cmd_set_attribute(out, attrs[i].attr);
     }
-    color_sgr(out, st.fg, true);
-    color_sgr(out, st.bg, false);
-    fzt_add_byte(out, 'm');
 }
 
 void fzt_mem_screen_to_ansi(const struct fzt_mem_screen *m, struct buf *out) {
@@ -190,13 +192,13 @@ void fzt_mem_screen_to_ansi(const struct fzt_mem_screen *m, struct buf *out) {
             const struct fzt_cell *c = at(m, x, y);
             if (c->text.len == 0) continue;
             if (!have_last || !fzt_style_eq(last, c->style)) {
-                sgr(out, c->style);
+                fzt_style_commands(out, c->style);
                 last = c->style;
                 have_last = true;
             }
             fzt_add(out, fzt_str(&c->text));
         }
-        fzt_add(out, STR("\x1b[0m"));
+        tui_cmd_set_attribute(out, tui_attr_reset);
         if (y < m->h - 1) fzt_add_byte(out, '\n');
     }
 }

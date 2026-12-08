@@ -82,7 +82,7 @@ static void picks_end_the_menu_as_the_go_one_ends(void) {
 
 // ---- a served terminal
 
-static enum status collect(void *self, str bytes, struct error *err) {
+STATUS static enum status collect(void *self, str bytes, struct error *err) {
     (void)err;
     fzt_add(self, bytes);
     return status_ok;
@@ -201,9 +201,115 @@ static void a_loop_hands_every_pick_to_the_app(void) {
     fzt_text_drop(&drawn);
 }
 
+// ---- what a terminal sends, as the engine gets it (the Rust's vt.rs tests, through ix/tui's parser)
+
+// What a terminal sends, written in caret notation: ^[ is Escape (the house keeps escape literals in
+// ix/tui).
+static void sent(struct buf *out, const char *notation) {
+    str n = str_from(notation);
+    fzt_set(out, STR(""));
+    for (size_t i = 0; i < n.len; i++) {
+        if (n.ptr[i] == '^' && i + 1 < n.len && n.ptr[i + 1] == '[') {
+            fzt_add_byte(out, (char)27);
+            i++;
+        } else {
+            fzt_add_byte(out, n.ptr[i]);
+        }
+    }
+}
+
+#define KEY(k, c, sh) {.kind = fzt_terminal_input_key, .key = {.key = (k), .ch = (c), .shift = (sh)}}
+
+static bool scans_to(const char *notation, const struct fzt_terminal_input *want, size_t n) {
+    struct buf b = {0};
+    sent(&b, notation);
+    struct fzt_terminal_inputs got = {0};
+    (void)fzt_terminal_scan(fzt_str(&b), true, &got);
+    bool ok = got.len == n;
+    for (size_t i = 0; ok && i < n; i++) {
+        const struct fzt_terminal_input *g = &got.items[i];
+        const struct fzt_terminal_input *w = &want[i];
+        ok = g->kind == w->kind && g->key.key == w->key.key && g->key.ch == w->key.ch &&
+             g->key.shift == w->key.shift && g->col == w->col && g->row == w->row;
+    }
+    if (!ok) {
+        fprintf(stderr, "terminal_test: %s gave", notation);
+        for (size_t i = 0; i < got.len; i++) {
+            const struct fzt_terminal_input *g = &got.items[i];
+            fprintf(stderr, " [%d key %d ch %u shift %d at %lld,%lld]", (int)g->kind, (int)g->key.key,
+                    (unsigned)g->key.ch, (int)g->key.shift, (long long)g->col, (long long)g->row);
+        }
+        fprintf(stderr, "\n");
+    }
+    fzt_list_drop(&got);
+    fzt_text_drop(&b);
+    return ok;
+}
+
+static void plain_keys(void) {
+    const struct fzt_terminal_input want[] = {
+        KEY(fzt_key_rune, 'a', false), KEY(fzt_key_backspace, 0, false), KEY(fzt_key_enter, 0, false),
+        KEY(fzt_key_tab, 0, false),    KEY(fzt_key_backtab, 0, false),   KEY(fzt_key_ctrl_u, 0, false),
+        KEY(fzt_key_ctrl_c, 0, false), KEY(fzt_key_rune, 0xe9, false),
+    };
+    CHECK(scans_to("a\x7f\r\t^[[Z\x15\x03" "\xc3\xa9", want, sizeof want / sizeof want[0]));
+}
+
+static void named_keys_and_their_modifiers(void) {
+    // Ctrl on a named key isn't the engine's: Ctrl+PgUp is PgUp. F5 is no key of the engine's.
+    const struct fzt_terminal_input want[] = {
+        KEY(fzt_key_up, 0, false),   KEY(fzt_key_up, 0, true),    KEY(fzt_key_delete, 0, false),
+        KEY(fzt_key_pgup, 0, false), KEY(fzt_key_home, 0, false), KEY(fzt_key_home, 0, false),
+        KEY(fzt_key_end, 0, false),  KEY(fzt_key_other, 0, false),
+    };
+    CHECK(scans_to("^[[A^[[1;2A^[[3~^[[5;5~^[OH^[[1~^[[4~^[[15~", want, sizeof want / sizeof want[0]));
+}
+
+// The Rust asked for three protocols and read each; the C asks for kitty's, the one ix/tui reads
+// (README), so its forms are what carry Shift with Backspace and Enter.
+static void the_keyboard_protocol_carries_shift(void) {
+    const struct fzt_terminal_input want[] = {KEY(fzt_key_backspace, 0, true), KEY(fzt_key_enter, 0, true)};
+    CHECK(scans_to("^[[127;2u^[[13;2u", want, 2));
+}
+
+static void escape_alone_waits_and_alt_keys(void) {
+    struct buf b = {0};
+    sent(&b, "^[");
+    struct fzt_terminal_inputs got = {0};
+    CHECK(fzt_terminal_scan(fzt_str(&b), false, &got));
+    CHECK(got.len == 0);
+    CHECK(!fzt_terminal_scan(fzt_str(&b), true, &got));
+    CHECK(got.len == 1 && got.items[0].kind == fzt_terminal_input_key && got.items[0].key.key == fzt_key_escape);
+    fzt_list_drop(&got);
+    fzt_text_drop(&b);
+    // Alt and a key reaches the engine as the key, as tcell handed it over.
+    const struct fzt_terminal_input want[] = {KEY(fzt_key_rune, 'x', false)};
+    CHECK(scans_to("^[x", want, 1));
+}
+
+// A press of the left button is a click on its cell, its release nothing; the wheel moves as Up and
+// Down; a paste's characters are keys.
+static void mouse_and_paste(void) {
+    const struct fzt_terminal_input want[] = {
+        {.kind = fzt_terminal_input_click, .col = 4, .row = 2},
+        {.kind = fzt_terminal_input_wheel_up},
+        {.kind = fzt_terminal_input_wheel_down},
+        KEY(fzt_key_rune, 'h', false),
+        KEY(fzt_key_rune, 'i', false),
+        KEY(fzt_key_enter, 0, false),
+    };
+    CHECK(scans_to("^[[<0;5;3M^[[<0;5;3m^[[<64;1;1M^[[<65;200;200M^[[200~hi\r^[[201~", want,
+                   sizeof want / sizeof want[0]));
+}
+
 int main(void) {
     size_t live = alloc_live();
     keys_reach_the_engine_as_tcell_hands_them_over();
+    plain_keys();
+    named_keys_and_their_modifiers();
+    the_keyboard_protocol_carries_shift();
+    escape_alone_waits_and_alt_keys();
+    mouse_and_paste();
     picks_end_the_menu_as_the_go_one_ends();
     a_served_menu_picks_what_is_typed();
     a_served_menu_hung_up_is_cancelled();

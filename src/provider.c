@@ -79,8 +79,8 @@ void fzt_list_drive_roots(struct fzt_items *out) {
         root->parent_idx = -1;
         return;
     }
-    for (char d = 'A'; d <= 'Z'; d++) {
-        char path[4] = {d, ':', '\\', 0};
+    for (int d = 'A'; d <= 'Z'; d++) {
+        char path[4] = {(char)d, ':', '\\', 0};
         if (!platform_is_dir((str){path, 3})) continue;
         struct fzt_item *root = fzt_items_push(out);
         fzt_strings_push(&root->fields, (str){path, 2});

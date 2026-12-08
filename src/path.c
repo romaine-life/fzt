@@ -75,9 +75,9 @@ void fzt_path_clean(struct buf *out, str original, bool windows) {
     }
 #define W (out->len - base)
     while (r < n) {
-        if (is_sep(path.ptr[r], windows)) {
-            r++;
-        } else if (path.ptr[r] == '.' && (r + 1 == n || is_sep(path.ptr[r + 1], windows))) {
+        // A separator, or a "." element: skipped.
+        if (is_sep(path.ptr[r], windows) ||
+            (path.ptr[r] == '.' && (r + 1 == n || is_sep(path.ptr[r + 1], windows)))) {
             r++;
         } else if (path.ptr[r] == '.' && r + 1 < n && path.ptr[r + 1] == '.' &&
                    (r + 2 == n || is_sep(path.ptr[r + 2], windows))) {
@@ -127,17 +127,15 @@ void fzt_path_join(struct buf *out, const struct fzt_strings *parts, bool window
         char last = 0;
         for (size_t i = 0; i < parts->len; i++) {
             str e = fzt_str(&parts->items[i]);
-            if (joined.len == 0) {
-                // The first non-empty element goes in unchanged.
-            } else if (is_sep(last, true)) {
+            // The first non-empty element goes in unchanged, and after C: an element is C:f,
+            // relative to that drive's folder.
+            if (joined.len > 0 && is_sep(last, true)) {
                 // No UNC path from elements that aren't one.
                 while (e.len > 0 && is_sep(e.ptr[0], true)) e = str_slice(e, 1, e.len - 1);
                 if (joined.len == 1 && str_starts_with(e, STR("??")) && (e.len == 2 || is_sep(e.ptr[2], true))) {
                     fzt_add(&joined, STR(".\\"));
                 }
-            } else if (last == ':') {
-                // C: and f is C:f, relative to that drive's folder.
-            } else {
+            } else if (joined.len > 0 && last != ':') {
                 fzt_add_byte(&joined, '\\');
                 last = '\\';
             }

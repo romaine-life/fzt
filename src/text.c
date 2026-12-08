@@ -15,7 +15,7 @@ void fzt_list_reserve_(void *items, size_t len, size_t *cap, size_t need, size_t
     while (more < need) {
         if (ckd_mul(&more, more, 2)) fault("a list can't hold %zu items", need);
     }
-    void **p = items;
+    void **p = (void **)items;
     *p = *p == nullptr ? alloc_grab(alloc_heap(), more, size, align, ALLOC_SITE)
                        : alloc_resize(alloc_heap(), *p, *cap, more, size, align, ALLOC_SITE);
     *cap = more;
