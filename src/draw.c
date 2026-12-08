@@ -240,7 +240,7 @@ static int64_t draw_keycaps(struct fzt_canvas *c, const struct fzt_strings *keys
 static void scoped_path(const struct fzt_context *ctx, int64_t max_w, struct buf *out) {
     struct buf path = {0};
     fzt_item_full_path(ctx, fzt_scope_parent(ctx), &path);
-    char sep = platform_path_separator();
+    char sep = fzt_is_windows() ? '\' : '/';
     if (path.len == 0 || path.ptr[path.len - 1] != sep) fzt_add_byte(&path, sep);
     str p = fzt_str(&path);
     int64_t chars = (int64_t)fzt_rune_count(p);
