@@ -1,0 +1,4 @@
+# The components fzt builds with (pipeline-templates suites/c/uses.mjs, ORD-154): one owner/repo a line.
+ix/base
+ix/platform
+ix/uniseg

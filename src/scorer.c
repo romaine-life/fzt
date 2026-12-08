@@ -1,0 +1,136 @@
+// Fuzzy scoring: the per-character match and the three-tier item score.
+#include "internal.h"
+
+int fzt_score_compare(struct fzt_score a, struct fzt_score b) {
+    if (a.name != b.name) return a.name < b.name ? -1 : 1;
+    if (a.desc != b.desc) return a.desc < b.desc ? -1 : 1;
+    if (a.ancestor != b.ancestor) return a.ancestor < b.ancestor ? -1 : 1;
+    return 0;
+}
+
+void fzt_index_lists_drop(struct fzt_index_lists *l) {
+    for (size_t i = 0; i < l->len; i++) fzt_list_drop(&l->items[i]);
+    fzt_list_drop(l);
+}
+
+void fzt_fuzzy_drop(struct fzt_fuzzy *f) {
+    fzt_list_drop(&f->indices);
+}
+
+static bool is_hyphen_or_space(uint32_t r) {
+    return r == '-' || r == ' ';
+}
+
+// A hyphen and a space count as the same character.
+static bool runes_match(uint32_t t, uint32_t q) {
+    return t == q || (is_hyphen_or_space(t) && is_hyphen_or_space(q));
+}
+
+static bool is_word_boundary(uint32_t r) {
+    return fzt_is_space(r) || r == ' ' || r == '/' || r == '-' || r == '_' || r == '>';
+}
+
+struct fzt_fuzzy fzt_fuzzy_match(str text, str query) {
+    struct fzt_fuzzy res = {.found = true};
+    if (query.len == 0) return res;
+    struct fzt_runes q = {0};
+    fzt_runes_set(&q, query);
+    for (size_t i = 0; i < q.len; i++) q.items[i] = fzt_to_lower(q.items[i]);
+    size_t qi = 0;
+    int64_t last = -1;
+    uint32_t before = 0;
+    size_t i = 0;
+    for (size_t at = 0; at < text.len && qi < q.len; i++) {
+        uint32_t orig = fzt_utf8_next(text, &at);
+        if (runes_match(fzt_to_lower(orig), q.items[qi])) {
+            *FZT_PUSH(&res.indices) = i;
+            res.score += last == (int64_t)i - 1 ? 2 : 1;
+            if (i == 0 || is_word_boundary(before)) res.score += 3;
+            last = (int64_t)i;
+            qi++;
+        }
+        before = orig;
+    }
+    if (qi < q.len) {
+        res.found = false;
+        res.score = 0;
+        fzt_list_drop(&res.indices);
+    }
+    fzt_list_drop(&q);
+    return res;
+}
+
+// Whether field i (0-based) is in the 1-based search_cols, all fields when it is empty.
+static bool should_search(size_t i, const struct fzt_ints *cols) {
+    if (cols == nullptr || cols->len == 0) return true;
+    for (size_t k = 0; k < cols->len; k++) {
+        if (cols->items[k] - 1 == (int64_t)i) return true;
+    }
+    return false;
+}
+
+static void ensure_lists(struct fzt_index_lists *indices, size_t n) {
+    while (indices->len < n) (void)FZT_PUSH(indices);
+}
+
+bool fzt_score_item(const struct fzt_strings *fields, str query, const struct fzt_ints *search_cols,
+                    const struct fzt_strings *ancestor_names, struct fzt_score *score,
+                    struct fzt_index_lists *indices) {
+    *score = (struct fzt_score){0};
+    ensure_lists(indices, fields->len);
+    struct fzt_strings terms = {0};
+    fzt_fields(query, &terms);
+    bool found = true;
+    for (size_t t = 0; t < terms.len && found; t++) {
+        str term = fzt_str(&terms.items[t]);
+        struct fzt_fuzzy best_name = {0};
+        size_t name_field = 0;
+        struct fzt_fuzzy best_desc = {0};
+        size_t desc_field = 0;
+        int64_t best_ancestor = 0;
+        for (size_t i = 0; i < fields->len; i++) {
+            struct fzt_fuzzy r = fzt_fuzzy_match(fzt_str(&fields->items[i]), term);
+            if (!r.found) continue;
+            if (i == 0 && should_search(i, search_cols)) {
+                if (r.score > best_name.score) {
+                    fzt_fuzzy_drop(&best_name);
+                    best_name = r;
+                    name_field = i;
+                    continue;
+                }
+            } else if (i > 0 && r.score > best_desc.score) {
+                fzt_fuzzy_drop(&best_desc);
+                best_desc = r;
+                desc_field = i;
+                continue;
+            }
+            fzt_fuzzy_drop(&r);
+        }
+        for (size_t k = 0; ancestor_names != nullptr && k < ancestor_names->len; k++) {
+            struct fzt_fuzzy r = fzt_fuzzy_match(fzt_str(&ancestor_names->items[k]), term);
+            if (r.found && r.score > best_ancestor) best_ancestor = r.score;
+            fzt_fuzzy_drop(&r);
+        }
+        if (best_name.score > 0) {
+            score->name += best_name.score;
+            struct fzt_indexes *into = &indices->items[name_field];
+            for (size_t k = 0; k < best_name.indices.len; k++) *FZT_PUSH(into) = best_name.indices.items[k];
+        } else if (best_desc.score > 0) {
+            score->desc += best_desc.score;
+            struct fzt_indexes *into = &indices->items[desc_field];
+            for (size_t k = 0; k < best_desc.indices.len; k++) *FZT_PUSH(into) = best_desc.indices.items[k];
+        } else if (best_ancestor > 0) {
+            score->ancestor += best_ancestor;
+        } else {
+            found = false;
+        }
+        fzt_fuzzy_drop(&best_name);
+        fzt_fuzzy_drop(&best_desc);
+    }
+    fzt_strings_drop(&terms);
+    if (!found) {
+        *score = (struct fzt_score){0};
+        fzt_index_lists_drop(indices);
+    }
+    return found;
+}

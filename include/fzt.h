@@ -1,0 +1,854 @@
+// fzt, the home PCs' fuzzy menu: tiered fuzzy search over a tree, folders, tag search,
+// checklists, the `/` key pop-up and the `:` palette, an engine that takes key presses and
+// answers with what to draw.
+//
+// Every text fzt owns is a struct buf from the heap (alloc_heap); a zeroed one is empty and takes
+// the heap on its first write through fzt's text calls. A list is items, len and cap, grown by
+// FZT_PUSH and given back by fzt_list_drop (its items' own memory first, by their drop call).
+#ifndef FZT_H
+#define FZT_H
+
+#include <base.h>
+
+#include <stdint.h>
+
+// --- Lists ----------------------------------------------------------------------------------------
+
+struct fzt_strings {
+    struct buf *items;
+    size_t len;
+    size_t cap;
+};
+
+struct fzt_indexes {
+    size_t *items;
+    size_t len;
+    size_t cap;
+};
+
+struct fzt_ints {
+    int64_t *items;
+    size_t len;
+    size_t cap;
+};
+
+// Text as characters (the Rust's Vec<char>): the query and the prompt's text.
+struct fzt_runes {
+    uint32_t *items;
+    size_t len;
+    size_t cap;
+};
+
+// One zeroed item more at the end of list, and a pointer to it.
+#define FZT_PUSH(list)                                                                                             \
+    ((typeof((list)->items))fzt_list_grow_((void *)&(list)->items, &(list)->len, &(list)->cap,                     \
+                                           sizeof *(list)->items, alignof(typeof(*(list)->items))))
+void *fzt_list_grow_(void *items, size_t *len, size_t *cap, size_t size, size_t align);
+// Gives back a list's array (not what its items hold) and leaves it empty.
+#define fzt_list_drop(list)                                                                                        \
+    do {                                                                                                           \
+        if ((list)->items != nullptr) ALLOC_DROP(alloc_heap(), (list)->items, (list)->cap);                        \
+        (list)->items = nullptr;                                                                                   \
+        (list)->len = 0;                                                                                           \
+        (list)->cap = 0;                                                                                           \
+    } while (0)
+// Room for need items in all.
+#define FZT_RESERVE(list, need)                                                                                    \
+    fzt_list_reserve_((void *)&(list)->items, (list)->len, &(list)->cap, (need), sizeof *(list)->items,           \
+                      alignof(typeof(*(list)->items)))
+void fzt_list_reserve_(void *items, size_t len, size_t *cap, size_t need, size_t size, size_t align);
+
+// --- Text -----------------------------------------------------------------------------------------
+
+// Empties b and writes s into it.
+void fzt_set(struct buf *b, str s);
+// Appends s.
+void fzt_add(struct buf *b, str s);
+void fzt_add_byte(struct buf *b, char c);
+void fzt_add_rune(struct buf *b, uint32_t r);
+[[gnu::format(printf, 2, 3)]] void fzt_addf(struct buf *b, const char *format, ...);
+void fzt_text_drop(struct buf *b);
+// A new buf holding s.
+struct buf fzt_text(str s);
+str fzt_str(const struct buf *b);
+
+void fzt_strings_push(struct fzt_strings *list, str s);
+void fzt_strings_drop(struct fzt_strings *list);
+void fzt_strings_copy(struct fzt_strings *to, const struct fzt_strings *from);
+bool fzt_strings_has(const struct fzt_strings *list, str s);
+// The strings joined by sep, appended to out.
+void fzt_strings_join(struct buf *out, const struct fzt_strings *list, str sep);
+
+void fzt_runes_set(struct fzt_runes *r, str s);
+void fzt_runes_text(const struct fzt_runes *r, struct buf *out);
+void fzt_runes_insert(struct fzt_runes *r, size_t at, uint32_t c);
+void fzt_runes_remove(struct fzt_runes *r, size_t at, size_t count);
+void fzt_runes_copy(struct fzt_runes *to, const struct fzt_runes *from);
+
+// The next character of s at *at, moving past it; an invalid byte is U+FFFD, one byte long.
+uint32_t fzt_utf8_next(str s, size_t *at);
+// How many characters s holds.
+size_t fzt_rune_count(str s);
+// Go's unicode.IsSpace.
+bool fzt_is_space(uint32_t r);
+// Go's unicode.ToLower and ToUpper for Latin, Greek, Cyrillic and fullwidth Latin; other scripts
+// keep their case (a listed difference).
+uint32_t fzt_to_lower(uint32_t r);
+uint32_t fzt_to_upper(uint32_t r);
+// Go's strings.Fields: s's words between runs of space.
+void fzt_fields(str s, struct fzt_strings *out);
+// Go's strings.EqualFold, on bytes.
+bool fzt_equal_fold(str s, str t);
+// Go's strconv.Quote, appended to out.
+void fzt_quote(struct buf *out, str s);
+// s with Go's space trimmed from both ends.
+str fzt_trim_space(str s);
+// s's bytes from..to, as text: a cut character becomes U+FFFD (Go's JSON of a cut string).
+void fzt_byte_slice(struct buf *out, str s, size_t from, size_t to);
+
+// --- Cells ----------------------------------------------------------------------------------------
+
+// The columns s takes in a terminal (uniseg's string width).
+size_t fzt_width(str s);
+
+// --- Colours and styles (tcell's numbering) -------------------------------------------------------
+
+typedef uint64_t fzt_color;
+#define FZT_COLOR_VALID ((uint64_t)1 << 32U)
+#define FZT_COLOR_IS_RGB ((uint64_t)1 << 33U)
+#define FZT_COLOR_DEFAULT ((fzt_color)0)
+#define FZT_PALETTE(n) ((fzt_color)(FZT_COLOR_VALID + (uint64_t)(n)))
+#define FZT_RGB(r, g, b)                                                                                           \
+    ((fzt_color)(FZT_COLOR_VALID | FZT_COLOR_IS_RGB | ((uint64_t)(r) << 16U) | ((uint64_t)(g) << 8U) | (uint64_t)(b)))
+// tcell.PaletteColor(i) for any int, as an escape may name one past 255.
+fzt_color fzt_palette_index(int64_t i);
+bool fzt_color_is_rgb(fzt_color c);
+// The palette index of a palette colour; false for the default or an RGB colour.
+bool fzt_color_index(fzt_color c, uint8_t *index);
+
+enum : uint16_t {
+    FZT_BOLD = 1,
+    FZT_BLINK = 2,
+    FZT_REVERSE = 4,
+    FZT_UNDERLINE = 8,
+    FZT_DIM = 16,
+    FZT_ITALIC = 32,
+    FZT_STRIKETHROUGH = 64,
+};
+
+struct fzt_style {
+    fzt_color fg;
+    fzt_color bg;
+    uint16_t attrs;
+};
+
+bool fzt_style_eq(struct fzt_style a, struct fzt_style b);
+struct fzt_style fzt_fg(fzt_color c);
+
+// tcell's named colours fzt draws with.
+#define FZT_BLACK FZT_PALETTE(0)
+#define FZT_MAROON FZT_PALETTE(1)
+#define FZT_GREEN FZT_PALETTE(2)
+#define FZT_OLIVE FZT_PALETTE(3)
+#define FZT_NAVY FZT_PALETTE(4)
+#define FZT_PURPLE FZT_PALETTE(5)
+#define FZT_TEAL FZT_PALETTE(6)
+#define FZT_SILVER FZT_PALETTE(7)
+#define FZT_GRAY FZT_PALETTE(8)
+#define FZT_RED FZT_PALETTE(9)
+#define FZT_LIME FZT_PALETTE(10)
+#define FZT_YELLOW FZT_PALETTE(11)
+#define FZT_BLUE FZT_PALETTE(12)
+#define FZT_FUCHSIA FZT_PALETTE(13)
+#define FZT_AQUA FZT_PALETTE(14)
+#define FZT_WHITE FZT_PALETTE(15)
+#define FZT_DARK_BLUE FZT_RGB(0x00, 0x00, 0x8b)
+#define FZT_DARK_CYAN FZT_RGB(0x00, 0x8b, 0x8b)
+#define FZT_DARK_GRAY FZT_RGB(0xa9, 0xa9, 0xa9)
+#define FZT_LIGHT_GRAY FZT_RGB(0xd3, 0xd3, 0xd3)
+
+// The roles every fzt renderer draws with.
+#define FZT_SELECTION_BG FZT_DARK_BLUE
+#define FZT_HIGHLIGHT_FG FZT_GREEN
+#define FZT_FOLDER_ICON_FG FZT_YELLOW
+#define FZT_FOLDER_NAME_FG FZT_DARK_CYAN
+#define FZT_FILE_ICON_FG FZT_WHITE
+#define FZT_BORDER_FG FZT_DARK_GRAY
+#define FZT_HINT_FG FZT_DARK_GRAY
+#define FZT_PROMPT_ACTIVE_FG FZT_YELLOW
+#define FZT_QUERY_FG FZT_WHITE
+#define FZT_GHOST_FG FZT_DARK_GRAY
+#define FZT_HEADER_FG FZT_DARK_CYAN
+#define FZT_NAV_MODE_FG FZT_DARK_CYAN
+#define FZT_SEARCH_MODE_FG FZT_YELLOW
+#define FZT_TITLE_FG FZT_DARK_CYAN
+// The search box's background: palette 236, #303030.
+#define FZT_PROMPT_SURFACE_BG FZT_PALETTE(236)
+#define FZT_SEPARATOR_FG FZT_DARK_GRAY
+#define FZT_BREADCRUMB_FG FZT_DARK_CYAN
+#define FZT_VERSION_FG FZT_DARK_GRAY
+#define FZT_LABEL_FG FZT_DARK_GRAY
+#define FZT_PATH_FG FZT_DARK_GRAY
+#define FZT_TITLE_SUCCESS_FG FZT_GREEN
+#define FZT_TITLE_ERROR_FG FZT_RED
+// "Registered but no action": distinct from success.
+#define FZT_TITLE_NEUTRAL_FG FZT_LIGHT_GRAY
+#define FZT_SYNC_ICON_FG FZT_YELLOW
+#define FZT_SYNC_FAILED_FG FZT_RED
+#define FZT_TICKED_FG FZT_GREEN
+#define FZT_UNTICKED_FG FZT_DARK_GRAY
+// The menu under the `/` pop-up, faded so the pop-up reads as on top.
+#define FZT_UNDER_POPUP_FG FZT_RGB(0x58, 0x5b, 0x70)
+#define FZT_PANEL_HINT_FG FZT_RGB(0x55, 0x55, 0x55)
+// A key in the `/` pop-up: light text on the search box's grey.
+#define FZT_KEYCAP_STYLE ((struct fzt_style){.fg = FZT_LIGHT_GRAY, .bg = FZT_PROMPT_SURFACE_BG})
+// A checklist's boxes, Nerd Font icons two cells wide.
+#define FZT_TICKED_ICON 0xF0132U
+#define FZT_UNTICKED_ICON 0xF0131U
+
+// The font a renderer painting pixels uses (fzt-picker's file dialog), and its size in points.
+#define FZT_DEFAULT_FONT_NAME "CaskaydiaMono NF"
+#define FZT_DEFAULT_FONT_SIZE 12U
+
+struct fzt_rgb {
+    uint8_t r, g, b;
+};
+#define FZT_BASE_BG_RGB ((struct fzt_rgb){0x1e, 0x1e, 0x2e})
+#define FZT_TEXT_FG_RGB ((struct fzt_rgb){0xcd, 0xd6, 0xf4})
+// A colour as a pixel renderer paints it: the named colours as Catppuccin Mocha, the 256-colour
+// palette as xterm's, an RGB colour as itself, the default as the default foreground.
+struct fzt_rgb fzt_color_to_rgb(fzt_color c);
+
+// --- ANSI in the input ----------------------------------------------------------------------------
+
+struct fzt_styled_rune {
+    uint32_t ch;
+    struct fzt_style style;
+};
+
+struct fzt_styled {
+    struct fzt_styled_rune *items;
+    size_t len;
+    size_t cap;
+};
+
+struct fzt_styled_fields {
+    struct fzt_styled *items;
+    size_t len;
+    size_t cap;
+};
+
+// The text with its escape sequences taken out (CSI, OSC and character-set choices), appended to
+// out.
+void fzt_strip_ansi(struct buf *out, str s);
+// The text as styled characters: SGR escapes set the style of what follows; others are skipped.
+void fzt_parse_ansi(struct fzt_styled *out, str s);
+
+// --- Items ----------------------------------------------------------------------------------------
+
+// One menu row. fields[0] is its name, fields[1] its description.
+struct fzt_item {
+    struct fzt_strings fields;
+    int64_t depth;
+    struct fzt_indexes children;
+    // The parent's index in all_items, -1 at the top.
+    int64_t parent_idx;
+    // A folder: Enter goes in.
+    bool has_children;
+    // Left out of the tree view; still searched.
+    bool hidden;
+    // Out of the tree; kept so indices stay valid.
+    bool dropped;
+    bool quick;
+    // Its path from the root, `a › b`.
+    struct buf path;
+    struct buf input;
+    // What picking it does: kind "url", "command", "function", or "key" for a `/` pop-up row.
+    bool has_action;
+    struct buf action_kind;
+    struct buf action_target;
+    struct buf display_condition;
+    int64_t property_of;
+    // Its tags; has_tags false where the Go fzt's is nil.
+    bool has_tags;
+    struct fzt_strings tags;
+    bool tag_default;
+    bool checklist;
+    bool ticked;
+    bool injected;
+    // A `/` pop-up row's keys, drawn as keycaps.
+    bool has_keys;
+    struct fzt_strings keys;
+    // One of the `:` palette's own rows.
+    bool palette;
+    // A leaf drawn with the folder icon.
+    bool is_dir;
+    // What it stands for beyond its name, such as a file's full path.
+    struct buf original;
+    // One of the item editor's property rows: property_key of the item at property_of.
+    bool is_property;
+    struct buf property_key;
+    // Each field in its own colours, from ANSI in the input; empty where none.
+    struct fzt_styled_fields styled_fields;
+};
+
+struct fzt_items {
+    struct fzt_item *items;
+    size_t len;
+    size_t cap;
+};
+
+str fzt_item_name(const struct fzt_item *it);
+bool fzt_item_has_tag(const struct fzt_item *it, str tag);
+bool fzt_item_action_is(const struct fzt_item *it, str kind);
+void fzt_item_set_action(struct fzt_item *it, str kind, str target);
+void fzt_item_copy(struct fzt_item *to, const struct fzt_item *from);
+void fzt_item_drop(struct fzt_item *it);
+void fzt_items_drop(struct fzt_items *list);
+struct fzt_item *fzt_items_push(struct fzt_items *list);
+
+// --- Scoring --------------------------------------------------------------------------------------
+
+// A match's score on each tier, compared name first, then description, then ancestor.
+struct fzt_score {
+    int64_t name;
+    int64_t desc;
+    int64_t ancestor;
+};
+
+int fzt_score_compare(struct fzt_score a, struct fzt_score b);
+
+struct fzt_index_lists {
+    struct fzt_indexes *items;
+    size_t len;
+    size_t cap;
+};
+
+void fzt_index_lists_drop(struct fzt_index_lists *l);
+
+// Scores query against text left to right: +1 a match, +2 following the last, +3 at the start or
+// after a word boundary; a hyphen matches a space. found is false unless all of query matched.
+struct fzt_fuzzy {
+    bool found;
+    int64_t score;
+    struct fzt_indexes indices; // character positions in text
+};
+struct fzt_fuzzy fzt_fuzzy_match(str text, str query);
+void fzt_fuzzy_drop(struct fzt_fuzzy *f);
+
+// Scores an item's fields for query, each term at its best tier. found is false when any term
+// matched nowhere. indices holds the matched character positions per field.
+bool fzt_score_item(const struct fzt_strings *fields, str query, const struct fzt_ints *search_cols,
+                    const struct fzt_strings *ancestor_names, struct fzt_score *score,
+                    struct fzt_index_lists *indices);
+
+// --- Lines in ---------------------------------------------------------------------------------------
+
+// Items from lines of text split on delimiter (every character with an empty one). Tiered, the
+// first field is the depth and is taken off; with ansi each field keeps its colours.
+void fzt_parse_lines(const struct fzt_strings *lines, str delimiter, bool tiered, bool ansi, struct fzt_items *out);
+
+// --- The state --------------------------------------------------------------------------------------
+
+// A search result or a listed row: an all_items index and how it scored.
+struct fzt_match {
+    size_t idx;
+    struct fzt_score score;
+    struct fzt_index_lists match_indices;
+};
+
+struct fzt_matches {
+    struct fzt_match *items;
+    size_t len;
+    size_t cap;
+};
+
+void fzt_matches_clear(struct fzt_matches *m);
+void fzt_matches_drop(struct fzt_matches *m);
+void fzt_matches_copy(struct fzt_matches *to, const struct fzt_matches *from);
+
+// Which fzt a context is: the menu, the `:` palette, or the `/` pop-up over it.
+enum fzt_context_kind : uint8_t {
+    fzt_context_normal,
+    fzt_context_command,
+    fzt_context_keys,
+};
+
+// What entering a folder saved, to restore on leaving it.
+struct fzt_scope_level {
+    int64_t parent_idx;
+    struct fzt_runes query;
+    int64_t cursor;
+    int64_t index;
+    int64_t offset;
+    bool was_expanded;
+};
+
+struct fzt_scopes {
+    struct fzt_scope_level *items;
+    size_t len;
+    size_t cap;
+};
+
+// Item indexes to true or false (the Rust's HashMap<usize, bool>): a missing index reads false,
+// but is told apart from one set false (fzt_flags_empty).
+struct fzt_flags {
+    uint8_t *on; // 0 missing, 1 false, 2 true
+    size_t len;
+};
+
+bool fzt_flag(const struct fzt_flags *f, size_t idx);
+void fzt_flag_set(struct fzt_flags *f, size_t idx, bool on);
+void fzt_flag_remove(struct fzt_flags *f, size_t idx);
+// Whether no index is set, true or false.
+bool fzt_flags_empty(const struct fzt_flags *f);
+void fzt_flags_clear(struct fzt_flags *f);
+void fzt_flags_drop(struct fzt_flags *f);
+
+// A tag search's term and what it resolved to: tag "" for not found; tags every tag it matched.
+struct fzt_tag_term {
+    struct buf term;
+    struct buf tag;
+    struct fzt_strings tags;
+};
+
+struct fzt_tag_terms {
+    struct fzt_tag_term *items;
+    size_t len;
+    size_t cap;
+};
+
+void fzt_tag_terms_clear(struct fzt_tag_terms *t);
+
+enum fzt_key : uint8_t {
+    fzt_key_rune, // a typed character
+    fzt_key_enter,
+    fzt_key_escape,
+    fzt_key_up,
+    fzt_key_down,
+    fzt_key_left,
+    fzt_key_right,
+    fzt_key_tab,
+    fzt_key_backtab,
+    fzt_key_backspace,
+    fzt_key_delete,
+    fzt_key_home,
+    fzt_key_end,
+    fzt_key_pgup,
+    fzt_key_pgdn,
+    fzt_key_ctrl_c,
+    fzt_key_ctrl_u,
+    // A key fzt doesn't bind: it does nothing, but counts as input.
+    fzt_key_other,
+};
+
+// A key press: which key, the character for fzt_key_rune, and Shift.
+struct fzt_key_press {
+    enum fzt_key key;
+    uint32_t ch;
+    bool shift;
+    const char *label; // the keycap
+};
+
+struct fzt_key_presses {
+    struct fzt_key_press *items;
+    size_t len;
+    size_t cap;
+};
+
+struct fzt_state;
+struct fzt_config;
+
+// What a key or click did: an action ("select:…", "cancel", "prompt:…"), the item a select
+// picked, and every ticked row with a pick from a menu holding a checklist.
+struct fzt_result {
+    struct buf action;
+    bool has_item;
+    struct fzt_item item;
+    struct fzt_items items;
+};
+
+void fzt_result_drop(struct fzt_result *r);
+
+// A `/` pop-up row: what the keys do (verb), what that is now (desc), and the keys.
+struct fzt_key_action {
+    struct buf verb;
+    struct buf desc;
+    bool has_keys;
+    struct fzt_strings keys;
+    struct fzt_key_presses press;
+    // A row with no key of its own runs this.
+    struct fzt_result (*run)(struct fzt_state *s, const struct fzt_config *cfg, const struct fzt_ints *sc);
+};
+
+struct fzt_key_actions {
+    struct fzt_key_action *items;
+    size_t len;
+    size_t cap;
+};
+
+void fzt_key_actions_drop(struct fzt_key_actions *a);
+
+// One fzt in the context stack: its rows, query and cursor.
+struct fzt_context {
+    struct fzt_items all_items;
+    struct fzt_indexes items;
+    struct fzt_matches filtered;
+    struct fzt_runes query;
+    int64_t cursor;
+    struct fzt_tag_terms tag_terms;
+    int64_t index;
+    int64_t offset;
+    struct fzt_flags tree_expanded;
+    int64_t tree_cursor;
+    int64_t tree_offset;
+    bool tree_reveal;
+    int64_t tree_reveal_row;
+    bool search_active;
+    bool nav_mode;
+    struct fzt_flags query_expanded;
+    struct fzt_scopes scope;
+    enum fzt_context_kind kind;
+    bool has_prompt_icon;
+    uint32_t prompt_icon;
+    bool has_tab_ranking;
+    struct fzt_matches tab_ranking;
+    int64_t tab_at;
+    struct fzt_key_actions key_actions;
+    struct buf key_for;
+    // The column headers, drawn over the rows and never searched.
+    struct fzt_items headers;
+};
+
+struct fzt_contexts {
+    struct fzt_context *items;
+    size_t len;
+    size_t cap;
+};
+
+void fzt_context_drop(struct fzt_context *ctx);
+void fzt_query_text(const struct fzt_context *ctx, struct buf *out);
+bool fzt_expanded(const struct fzt_context *ctx, size_t idx);
+// The folder the context is in, -1 at the top.
+int64_t fzt_scope_parent(const struct fzt_context *ctx);
+// The all_items index of a listed row, -1 for one that isn't there.
+int64_t fzt_find_in_all(const struct fzt_context *ctx, const struct fzt_match *m);
+
+// A `:` palette command an app registers.
+struct fzt_command_item {
+    struct buf name;
+    struct buf description;
+    struct buf action;
+    struct fzt_command_items {
+        struct fzt_command_item *items;
+        size_t len;
+        size_t cap;
+    } children;
+};
+
+void fzt_command_items_drop(struct fzt_command_items *c);
+void fzt_command_items_copy(struct fzt_command_items *to, const struct fzt_command_items *from);
+
+// Loads a folder's rows when it is entered.
+struct fzt_provider {
+    void *self;
+    // The rows of the folder at parent_path, appended to out with fields and has_children set;
+    // the caller sets depth and parent.
+    void (*load_children)(void *self, str parent_path, struct fzt_items *out);
+    // Whether the folder goes stale (the open windows) and is read again on every entry; may be
+    // null for never.
+    bool (*is_volatile)(void *self, str parent_path);
+    // The folders, by path, a search from above them finds before anyone opens them, appended to
+    // out; may be null for none.
+    void (*searched_folders)(void *self, struct fzt_strings *out);
+};
+
+// What an app adds: its own handling of the `:` palette's commands and the background check for
+// a newer menu.
+struct fzt_frontend {
+    void *self;
+    // Runs the palette command action (its row is item) when the app handles it: true with what
+    // the palette answers in answer, else false and fzt's own handling runs.
+    bool (*command_action)(void *self, struct fzt_state *s, str action, const struct fzt_item *item,
+                           struct buf *answer);
+    // Whether the menu service has a newer menu than the cache in config_dir; may be null for
+    // never. An error's text goes in err.
+    enum status (*check_menu_stale)(void *self, str config_dir, bool *stale, struct error *err);
+};
+
+// The engine's options.
+struct fzt_config {
+    bool border;
+    struct fzt_ints nth;
+    struct fzt_ints accept_nth;
+    bool tiered;
+    int64_t depth_penalty;
+    struct fzt_ints search_cols;
+    struct buf title;
+    struct buf title_pos;
+    struct buf label;
+    int64_t search_depth;
+    bool hide_prompt_bar;
+    bool show_panel;
+    bool folders_only;
+    bool scoped_view;
+    bool tag_mode;
+    // How many leading items are column headers, not rows.
+    size_t header_lines;
+    bool hide_palette;
+    struct buf frontend_name;
+    struct buf frontend_version;
+    struct fzt_command_items frontend_commands;
+    // What the app runs on ("terminal", "browser", "host").
+    struct fzt_strings env_tags;
+    // The tree view drawn only as tall as it needs.
+    bool fit_height;
+    // Not owned: the provider and frontend outlive the config and every state made from it.
+    const struct fzt_provider *provider;
+    // A path the menu opens at through the provider.
+    struct buf focused_dir;
+    // The folder the menu opens inside, by name from the root.
+    struct fzt_strings start_folder;
+    struct buf config_dir;
+    int64_t initial_menu_version;
+    const struct fzt_frontend *frontend;
+};
+
+void fzt_config_drop(struct fzt_config *cfg);
+
+// How long a title flash lasts.
+#define FZT_PULSE_DURATION_MS 350
+// How many lines of a result the command panel holds, and its height with its border.
+#define FZT_PANEL_LINES 3U
+#define FZT_PANEL_ROWS ((int64_t)FZT_PANEL_LINES + 2)
+// Panel styles, as the title's colours.
+#define FZT_PANEL_RUNNING 3
+#define FZT_PANEL_OK 1
+#define FZT_PANEL_FAILED 2
+
+struct fzt_panel {
+    struct fzt_strings lines;
+    int32_t style;
+    // The command printed more than FZT_PANEL_LINES lines.
+    bool clipped;
+};
+
+// The context stack and what applies across it.
+struct fzt_state {
+    struct fzt_contexts contexts;
+    bool cancelled;
+    struct fzt_strings version_registry;
+    struct buf title_override;
+    int32_t title_style;
+    struct fzt_command_items frontend_commands;
+    struct buf frontend_name;
+    struct buf frontend_version;
+    bool hide_palette;
+    bool scoped_view;
+    bool tag_mode;
+    struct buf identity_label;
+    bool sync_timer_shown;
+    struct buf edit_mode;
+    bool dirty;
+    struct fzt_strings env_tags;
+    bool frozen;
+    bool states_banner_on;
+    struct buf last_action_preview;
+    bool title_until_key;
+    struct buf prompt_mode;
+    struct buf prompt_action;
+    bool has_prompt_icon;
+    uint32_t prompt_icon;
+    struct buf prompt_placeholder;
+    struct fzt_runes prompt_query;
+    int64_t prompt_cursor;
+    int64_t prompt_selected;
+    // Until when (unix milliseconds) the title flashes.
+    int64_t pulse_until;
+    // An icon at the border's top right: a newer menu on the server, or `!`.
+    struct buf sync_icon;
+    // When the next sync check is due (unix seconds).
+    int64_t sync_next_check;
+    struct fzt_panel panel;
+    // Rows (by path) whose last run printed more than the panel holds.
+    struct fzt_strings overruns;
+    const struct fzt_provider *provider;
+    // The item editor: the text being typed, the row it renames and its old text.
+    struct fzt_runes edit_buffer;
+    int64_t edit_target_idx;
+    struct buf edit_orig_name;
+    // The row the item editor is inspecting and its temporary property rows.
+    bool has_inspect_target;
+    size_t inspect_target;
+    struct fzt_indexes inspect_item_idxs;
+    struct buf config_dir;
+    int64_t menu_version;
+    const struct fzt_frontend *frontend;
+};
+
+void fzt_state_drop(struct fzt_state *s);
+struct fzt_context *fzt_top(struct fzt_state *s);
+const struct fzt_context *fzt_top_c(const struct fzt_state *s);
+// Now, in unix milliseconds.
+int64_t fzt_now_ms(void);
+// A title message; set again to what it already says, the title flashes.
+void fzt_set_title(struct fzt_state *s, str msg, int32_t style);
+void fzt_clear_title(struct fzt_state *s);
+bool fzt_is_pulsing(const struct fzt_state *s);
+// A title message until the next key or click.
+void fzt_set_notice(struct fzt_state *s, str msg, int32_t style);
+// Fills the open text box with text, its first selected characters selected.
+void fzt_set_prompt_text(struct fzt_state *s, str text, int64_t selected);
+// Shows a command's result, its first FZT_PANEL_LINES non-empty lines.
+void fzt_set_panel(struct fzt_state *s, str text, int32_t style);
+// A line saying what the state is, for the states inspector's title, appended to out.
+void fzt_describe(const struct fzt_state *s, struct buf *out);
+void fzt_input_arrived(struct fzt_state *s);
+void fzt_enter_prompt_mode(struct fzt_state *s, str mode, str action, bool has_icon, uint32_t icon, str placeholder);
+void fzt_exit_prompt_mode(struct fzt_state *s);
+void fzt_delete_prompt_selection(struct fzt_state *s);
+// Takes ctx (it is left empty).
+void fzt_push_context(struct fzt_state *s, struct fzt_context *ctx);
+// Pops the top context, keeping at least one.
+void fzt_pop_context(struct fzt_state *s);
+
+// A visible row: an all_items index, and whether it is listed flat (a tag search's result, drawn
+// at depth 0).
+struct fzt_row {
+    size_t idx;
+    bool flat;
+};
+
+struct fzt_rows {
+    struct fzt_row *items;
+    size_t len;
+    size_t cap;
+};
+
+const struct fzt_item *fzt_row_item(const struct fzt_context *ctx, struct fzt_row row);
+// The depth the row shows its item at (0 when flat).
+int64_t fzt_row_depth(const struct fzt_context *ctx, struct fzt_row row);
+
+// The state for items (taken), and the resolved search columns in search_cols.
+void fzt_state_new(struct fzt_state *s, struct fzt_items *items, const struct fzt_config *cfg,
+                   struct fzt_ints *search_cols);
+void fzt_rest_cursor(struct fzt_state *s, const struct fzt_config *cfg);
+bool fzt_picks_folders(const struct fzt_state *s, const struct fzt_config *cfg);
+void fzt_root_items_of(const struct fzt_items *items, struct fzt_indexes *out);
+// Everything under parent (everything for -1), in the menu's order.
+void fzt_descendants_of(const struct fzt_items *all, int64_t parent, struct fzt_indexes *out);
+// What is under parent, at most max_depth levels down (no limit when negative).
+void fzt_descendants_of_depth(const struct fzt_items *all, int64_t parent, int64_t max_depth,
+                              struct fzt_indexes *out);
+void fzt_children_of(const struct fzt_items *all, size_t parent, struct fzt_indexes *out);
+// The rows the tree view shows now, in out (cleared first).
+void fzt_tree_visible_items(const struct fzt_state *s, struct fzt_rows *out);
+void fzt_visible_rows(const struct fzt_context *ctx, bool scoped_view, struct fzt_rows *out);
+void fzt_update_query_expansion(struct fzt_state *s);
+void fzt_sync_tree_cursor_to_top_match(struct fzt_state *s);
+void fzt_push_scope(struct fzt_state *s, size_t idx, const struct fzt_config *cfg, const struct fzt_ints *sc);
+void fzt_reveal_folder(struct fzt_state *s, size_t idx);
+void fzt_pop_scope(struct fzt_state *s, const struct fzt_config *cfg, const struct fzt_ints *sc);
+// The names of an item's ancestors, nearest first.
+void fzt_ancestor_names(const struct fzt_items *all, const struct fzt_item *item, struct fzt_strings *out);
+bool fzt_is_searchable(const struct fzt_context *ctx, size_t idx);
+// Applies the query to the top context's rows.
+void fzt_filter_items(struct fzt_state *s, const struct fzt_config *cfg, const struct fzt_ints *sc);
+
+// --- Tags -------------------------------------------------------------------------------------------
+
+bool fzt_tag_search_active(const struct fzt_context *ctx);
+bool fzt_tag_search_on(const struct fzt_state *s);
+bool fzt_filter_by_tags(struct fzt_context *ctx, const struct fzt_indexes *pool, str query);
+void fzt_tag_result_rows(const struct fzt_context *ctx, struct fzt_rows *out);
+// The query with its last term completed to its tag, appended to out; false when it can't be.
+bool fzt_completed_tag_query(const struct fzt_context *ctx, struct buf *out);
+bool fzt_complete_tag_term(struct fzt_context *ctx);
+// What Tab would add to the last term, appended to out.
+void fzt_tag_ghost(const struct fzt_context *ctx, struct buf *out);
+
+// --- Checklists -------------------------------------------------------------------------------------
+
+// Whether item is one of a checklist's rows in ctx.
+bool fzt_is_check_row(const struct fzt_context *ctx, const struct fzt_item *it);
+// Whether the primary menu holds a checklist.
+bool fzt_has_checklist(const struct fzt_state *s);
+// Ticks or unticks the top context's row idx, when it is a checkbox.
+void fzt_toggle_tick(struct fzt_state *s, int64_t idx);
+// The primary menu's ticked rows, in list order, appended as copies.
+void fzt_ticked(const struct fzt_state *s, struct fzt_items *out);
+// Enter on a checkbox: tick it and move on. False for any other key or row.
+bool fzt_tick_key(struct fzt_state *s, enum fzt_key key);
+// The `/` pop-up's row for Enter on a checkbox at cur (may be null): its verb and description.
+bool fzt_tick_effect(const struct fzt_state *s, const struct fzt_key_press *p, const struct fzt_row *cur,
+                     struct buf *verb, struct buf *desc);
+// Adds the menu's ticked rows to a pick.
+void fzt_with_ticks(const struct fzt_state *s, const struct fzt_config *cfg, struct fzt_result *res);
+
+// --- Menus in YAML ----------------------------------------------------------------------------------
+
+// Reads a menu in fzt's YAML tree format into items (appended).
+STATUS enum status fzt_load_yaml(str content, struct fzt_items *out, struct error *err);
+
+// --- Providers --------------------------------------------------------------------------------------
+
+// The filesystem's folders: folders then files, each by name; a file's second field is its full
+// path. A link counts as what it leads to.
+struct fzt_dir_provider {
+    struct fzt_provider provider;
+    // Names never listed.
+    struct fzt_strings exclude_dirs;
+};
+
+// A DirProvider leaving out .git, node_modules, $Recycle.Bin and System Volume Information.
+void fzt_dir_provider_init(struct fzt_dir_provider *p);
+void fzt_dir_provider_drop(struct fzt_dir_provider *p);
+// The filesystem's roots as top rows: each drive that answers on Windows, / elsewhere.
+void fzt_list_drive_roots(struct fzt_items *out);
+// An item's path: its ancestors' names and its own, joined as Go's filepath.Join joins them.
+void fzt_item_full_path(const struct fzt_context *ctx, int64_t idx, struct buf *out);
+// Adds loaded rows (taken) as the children of parent.
+void fzt_splice_children(struct fzt_context *ctx, size_t parent, struct fzt_items *rows);
+// Gives the folder at path rows (taken) a provider loaded while no one had it open.
+bool fzt_fill_folder(struct fzt_state *s, str path, struct fzt_items *rows, const struct fzt_config *cfg,
+                     const struct fzt_ints *sc);
+void fzt_load_on_entry(struct fzt_state *s, size_t idx);
+// A path's parts, its root first, for Windows or Unix paths.
+void fzt_split_path_os(str p, bool windows, struct fzt_strings *out);
+void fzt_split_path(str p, struct fzt_strings *out);
+bool fzt_expand_to_path(struct fzt_state *s, str target, const struct fzt_config *cfg, const struct fzt_ints *sc);
+bool fzt_enter_folder(struct fzt_state *s, const struct fzt_strings *path, const struct fzt_config *cfg,
+                      const struct fzt_ints *sc);
+void fzt_enter_configured_folder(struct fzt_state *s, const struct fzt_config *cfg, const struct fzt_ints *sc);
+
+// Whether fzt runs on Windows (its paths take Windows' rules).
+bool fzt_is_windows(void);
+// Go's path/filepath on one system's rules.
+void fzt_path_clean(struct buf *out, str path, bool windows);
+void fzt_path_join(struct buf *out, const struct fzt_strings *parts, bool windows);
+// Go's filepath.Split: the folder (with its separator) and the file.
+void fzt_path_split(str path, bool windows, str *dir, str *file);
+
+// --- Keys -------------------------------------------------------------------------------------------
+
+// What a pick outputs: the item's fields, tab separated (or those accept_nth names), appended.
+void fzt_format_output(const struct fzt_item *item, const struct fzt_config *cfg, struct buf *out);
+struct fzt_result fzt_select(const struct fzt_item *item, const struct fzt_config *cfg);
+struct fzt_result fzt_select_idx(const struct fzt_context *ctx, size_t idx, const struct fzt_config *cfg);
+struct fzt_result fzt_none(void);
+struct fzt_result fzt_action(str action);
+// A key in the tree view.
+struct fzt_result fzt_handle_unified_key(struct fzt_state *s, enum fzt_key key, uint32_t ch, bool shift,
+                                         const struct fzt_config *cfg, const struct fzt_ints *sc);
+struct fzt_result fzt_unified_key(struct fzt_state *s, enum fzt_key key, uint32_t ch, bool shift,
+                                  const struct fzt_config *cfg, const struct fzt_ints *sc);
+// A key while an app has taken over the text box.
+struct fzt_result fzt_handle_prompt_mode_key(struct fzt_state *s, enum fzt_key key, uint32_t ch);
+struct fzt_result fzt_handle_tree_key(struct fzt_state *s, enum fzt_key key, uint32_t ch,
+                                      const struct fzt_config *cfg, const struct fzt_ints *sc);
+struct fzt_result fzt_handle_search_key(struct fzt_state *s, enum fzt_key key, uint32_t ch,
+                                        const struct fzt_config *cfg, const struct fzt_ints *sc);
+// h j k l in normal mode: their arrow and the glyph flashed in the title.
+bool fzt_normal_mode_nav_binding(uint32_t ch, enum fzt_key *key, str *glyph);
+
+#endif

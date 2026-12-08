@@ -1,0 +1,21 @@
+# fzt's outside code (kb c-world-outside-code), compiled by Ammon from vendored source. It moves to
+# the world's list of outside libraries once that lands (ORD-154).
+# libyaml 0.2.5: reading a menu in fzt's YAML tree format (MIT). The settings its config.h would
+# hold go in as flags.
+libyaml url https://artifacts.home.romaine.life/general/github/yaml/libyaml/archive/refs/tags/0.2.5.tar.gz
+libyaml sha256 fa240dbf262be053f3898006d502d514936c818e422afdcf33921c63bed9bf2e
+libyaml root libyaml-0.2.5
+libyaml include include
+libyaml include src
+libyaml source src/api.c
+libyaml source src/reader.c
+libyaml source src/scanner.c
+libyaml source src/parser.c
+libyaml source src/loader.c
+libyaml source src/writer.c
+libyaml source src/emitter.c
+libyaml source src/dumper.c
+libyaml flag -DYAML_VERSION_MAJOR=0
+libyaml flag -DYAML_VERSION_MINOR=2
+libyaml flag -DYAML_VERSION_PATCH=5
+libyaml flag -DYAML_VERSION_STRING="0.2.5"
