@@ -2,60 +2,58 @@
 
 ## Overview
 
-fzt (fuzzy tiered) is a pure scoring and state engine: depth-aware tiered scoring, tree state management, input handling, and pluggable data sources. Written in Rust: the crate `fzt` in `rust/`, a workspace from the root `Cargo.toml`. No TUI, no terminal rendering, no frontend concerns -- those live in `ordos/fzt-terminal`.
+fzt (fuzzy tiered) is the world's menu, in C: depth-aware tiered scoring, tree state, the keys
+that move through it, the `:` palette, the `/` pop-up, the renderer that draws it onto a cell
+screen, and the full-screen terminal loop. ix is its first consumer (README).
 
 ### Package structure
 
-fzt was a Go engine first, and the crate was converted from it and held to it (below). The Go
-went with [ORD-50](https://openproject.home.romaine.life/wp/ORD-50) once no Go program imported
-it; v0.2.136 is the last tag with it. This file still names the Go's files and functions where
-it describes the design (`core/input.go`, `HandleUnifiedKey`): read them at that tag. The
-crate holds the same by topic, in snake case: `rust/src/input.rs` and `rust/src/keys.rs` the
-key handling, `rust/src/state.rs` the tree state, `rust/src/scorer.rs` the scoring,
-`rust/src/provider.rs` the providers, `rust/src/session.rs` and `rust/src/screen.rs` what was
-`render/`.
-
-### Ecosystem
-
-Interactive tools import fzt alongside `ordos/fzt-terminal` which provides terminal/browser renderers, style (Catppuccin, DOS font, CRT), and frontend behavior (command palette, identity, actions). See the architecture diagrams at `diagrams.romaine.life/fzt/final`.
-
-Cross-repo references:
-
-- Command palette injection and action routing: `fzt-terminal/command.go`
-- WASM bridge exposing engine to browsers: `fzt-terminal/cmd/wasm/main.go`
-- Bookmark data flow into fzt: `my-homepage/frontend/fzh-terminal.js` (bookmarksToYaml -> loadYAML -> init)
-- Ancestor matching design implication: `core/scorer.go` ScoreItem comment
-
-Repo: `D:\repos\fzt`
+fzt was a Go engine first, then a Rust crate converted from it and held to it, and is now C ported
+from the Rust (ORD-180, ORD-167; the Rust is in this repository's history, last at fe10334). This
+file still names the Go's files and functions where it describes the design (`core/input.go`,
+`HandleUnifiedKey`): read them at tag v0.2.136, the last with the Go. The C holds the same by topic
+in snake case, a file per Rust module: `src/input.c` and `src/keys.c` the key handling,
+`src/state.c` the tree state, `src/scorer.c` the scoring, `src/provider.c` the providers,
+`src/session.c` and `src/screen.c` what was `render/`, `src/draw.c` the renderer, `src/host.c` the
+host session and `src/terminal.c` the terminal loop. `include/fzt.h` is the whole interface, and
+`src/internal.h` what the sources share.
 
 ## Building
 
+With Ammon and its pinned toolchain, beside checkouts of what `uses` names, what they use in turn
+(ix/pcre2-world, through ix/logline), and ix/ix's C branch (c-ixexe), whose `release/outside.pin`
+pins libyaml and the others' outside code:
+
 ```sh
-cargo build
-cargo test
+ammon . --name fzt --outside <ix/ix>/release/outside.pin --with ix/base=<ix/base> --with ix/decl=<ix/decl> --with ix/logline=<ix/logline> --with ix/pcre2-world=<ix/pcre2-world> --with ix/platform=<ix/platform> --with ix/tui=<ix/tui> --with ix/uniseg=<ix/uniseg>
 ```
 
-This repo ships no binary; a release is a tag, which programs take the crate by. The `fzt`
-command (interactive picker, plus `--filter` for non-interactive ranking) is in
-`ordos/fzt-terminal`.
+The tests (`test/`, the Rust's tests ported) run under ASan and UBSan, and a test that leaks fails.
+The house rules hold (kb c-world-strangers-enforced): OS calls go through ix/platform, and fzt
+writes no escape code: the terminal loop asks ix/tui for each one, and reads what a terminal sends
+through ix/tui's parser.
 
-A change to how keys or the tree behave can break the tests of fzt-terminal and fzt-automate,
-which press keys through the real engine. Before handing such a change over, run both repos'
-`cargo test` with fzt patched to this checkout (`[patch."https://forgejo.romaine.life/ix/fzt"]`
-`fzt = { path = "<this checkout>/rust" }`), and ship any test or renderer change they need
-alongside.
+## The C
 
-## Rust
+The engine plus the layers over it: the host session (`fzt_host_*`: open a YAML menu, then key
+presses, clicks, resizes and prompts in, frames out as data, in the JSON shapes fzt.dll used), the
+`:` palette, the renderer (the tree view drawn onto a cell screen, `src/draw.c`), the screen and its
+ANSI text (`src/screen.c`), the colours (`src/style.c`, tcell's numbering), the headless session
+(`fzt_session_*`) and fzt full screen in a terminal (`fzt_terminal_run`, `fzt_terminal_run_loop`
+with `struct fzt_live` to change the menu from any thread, and a served terminal,
+`fzt_terminal_run_on` and `fzt_terminal_run_loop_on`, which fzt-automate's resident draws the
+world's popups on). The terminal is opened by name (CONIN$ and CONOUT$, /dev/tty), never through
+standard input and output, so a caller that captures the output gets only the pick. The loop wakes
+for a title's flash ending and the sync countdown when they are due, never on a heartbeat.
 
-The apps build fzt in, taking the crate by git tag (`fzt = { git = "https://forgejo.romaine.life/ix/fzt", tag = "v…" }`). It was kept in Go and Rust, identical (Nelson, 2026-12-01, FT-17, FZT2-10), until no Go program imported the Go engine; that went with ORD-50, and v0.2.136 is the last tag with it.
+Folders loaded as they are entered are `struct fzt_provider` (`src/provider.c`): the filesystem's
+(`struct fzt_dir_provider`), the drive roots, `fzt_item_full_path`, `fzt_expand_to_path` and
+`fzt_enter_folder`. An app hands in what the Go fzt-frontend did through `struct fzt_frontend`: its
+own palette commands and the menu check. Cells are measured by ix/uniseg; libyaml reads a menu
+(vendored, pinned on the world's list in ix/ix `release/outside.pin`, named in `uses`). The palette's `version` row names the version the caller hands in, from
+its own build's stamp.
 
-The Rust crate is the Go engine plus the layers over it: fzt-terminal's `host` session (open a YAML menu, then key presses, clicks, resizes and prompts in, frames out as data), fzt-frontend's `:` palette, and fzt-terminal's renderer (ATT-68): the tree view drawn onto a cell screen (`rust/src/draw.rs`, from `tui/tree.go`, `tui/popup.go`, `tui/cells.go` and the border drawing in `tui/tui.go`), the screen and its ANSI text (`rust/src/screen.rs`, from `render/canvas.go` and `render/ansi.go`), the colours (`rust/src/style.rs`, tcell's numbering and `tui/style.go`'s roles), the headless session the browser build draws with (`rust/src/session.rs`, from `render.Session`, `tui.NewTreeSession` and `tui.ProcessAction`), and, with the crate's `terminal` feature, fzt full screen in a terminal on crossterm (`rust/src/terminal.rs`, from `tui.Run`, `tui.RunLoop` and `tui.Live`), reading the terminal as tcell does in `rust/src/vt.rs`: a Windows console in virtual terminal input mode, the escape sequences parsed by a port of tcell's input processor, and the terminal asked for the three keyboard protocols tcell asks for (xterm's modifyOtherKeys, kitty's CSI u, win32-input-mode), which is how Shift+Enter and Shift+Backspace reach fzt through tmux; colours 0 to 15 are written as tcell writes them, by their classic codes). Its APIs are `fzt::host::Session` (the same JSON shapes fzt.dll used), `fzt::session::Session` and `fzt::terminal::{run, run_loop}`. Folders loaded as they are entered are in `rust/src/provider.rs` (from `core/provider.go`, `core/drives_*.go`, `core/expand_path.go` and `PushScope`'s provider half): the `TreeProvider` a state holds, `DirProvider` over the filesystem, the drive roots, `item_full_path`, `expand_to_path` (a file picker's start folder, `Config::focused_dir`) and `enter_folder` (`Config::start_folder`), which the headless session and the terminal loop apply as the Go ones do. Their paths go through the gopath crate, the house's port of Go's `path/filepath` (ATT-52), and `rust/src/ansi.rs` is `core/ansi.go` (`strip_ansi`, `parse_ansi`). The loop also has what fzt-automate and the `fzt` command need (ATT-139): the item editor (`rust/src/edit.rs`: the palette's edit modes, Shift+Enter in them, inspect, rename and property edits, and `serialize_tree` for a save), fields in their own colours from ANSI input (`rust/src/column.rs`'s `parse_lines`, drawn as `tui/tree.go`'s `drawRowText`), the background check for a newer menu, and a served terminal (`terminal::served`, `run_on`, `run_loop_on`: a menu drawn to a byte stream with its keys handed in, as fzt-automate's resident draws the world's popups; Go's `tui.RunOn` over a `tcell.Tty`). The app hands in what the Go fzt-frontend did through `Config::frontend` (`state::FrontendHooks`): its own sync, save, validate and unload, and the menu check, since the crate can't depend on the frontend. Without a frontend the palette's commands answer as before. The loop wakes for a title's flash ending and the sync countdown when they are due, as Go's arms a timer. Left out, as no Rust app reaches them: the flat list and the palette's Go self-update.
-
-Cells are measured as the Go fzt measures them: `rust/src/uniseg.rs` measures with the uniseg crate (ordos/uniseg, taken by tag), which is uniseg v0.4.7 in Rust on the same Unicode 15.0 tables, so an emoji, a joined family or a CJK character takes the same cells on both sides. fzt carried its own copy of the grapheme and width half until the crate had its own repo (ATT-79).
-
-`rust/tests/provider.rs` holds the Go provider tests carried over.
-
-Go's string rules the results depend on (case folding, simple case mapping, `IsSpace`, `Fields`, `%q`) come from the gostrings crate, the house's port of them (ATT-52), under `rust/src/gostr.rs`'s names, which programs built on fzt call; and yaml.v3's reading of a menu in `rust/src/yaml.rs`. The palette's `version` row names the fzt release the crate was built from (`build.rs`: the release tag on the commit Cargo checked out; for a program taking fzt as a git dependency, Cargo keeps that tag only in its own database, which the checkout was cloned from, so `build.rs` reads that too, and `rust/tests/version.rs` builds such a program and checks the version it sees, FZT-83), as the Go one named its module version.
+Where the C differs from the Rust is listed in the README and on ORD-180.
 
 ## Scoring Architecture
 
@@ -144,10 +142,19 @@ All in `core/input.go`:
 
 ## Dependencies
 
-- `github.com/gdamore/tcell/v2` -- Used for `tcell.Style`, `tcell.Key`, and color types (core key handling and ANSI parsing). Not used for terminal I/O.
-- `gopkg.in/yaml.v3` -- YAML tree loading.
+- ix/base, ix/decl (the host's JSON), ix/platform (files, threads, the terminal), ix/tui (escape
+  codes and the parser of what a terminal sends) and ix/uniseg (cells), as `uses` lists them, with
+  ix/logline, whose header ix/platform's includes.
+- libyaml 0.2.5, pinned on the world's list (ix/ix `release/outside.pin`) and named in `uses`.
 
 ## Change Log
+
+### 2026-12-07 (fzt in C)
+
+- fzt is C, ported from its Rust, which is the specification it was held to: each Rust test has
+  its C counterpart in `test/`. The full-screen loop draws and reads through ix/tui and
+  ix/platform in place of crossterm and its own tcell port (`vt.rs`), and the README lists what
+  changed with it. OpenProject ORD-180, part of ORD-167 (the C world's birth, ORD-45).
 
 ### 2026-12-03 (search finds folders no one opened, and ties keep the menu's order)
 

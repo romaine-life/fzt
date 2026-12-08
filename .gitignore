@@ -1,6 +1,1 @@
-*.exe
-*.exe~
-*.wasm
-wasm
-test-lsd-output.txt
-target/
+out/
