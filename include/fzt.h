@@ -851,4 +851,58 @@ struct fzt_result fzt_handle_search_key(struct fzt_state *s, enum fzt_key key, u
 // h j k l in normal mode: their arrow and the glyph flashed in the title.
 bool fzt_normal_mode_nav_binding(uint32_t ch, enum fzt_key *key, str *glyph);
 
+// --- The `/` pop-up ---------------------------------------------------------------------------------
+
+// What can be done now, one row per verb with every key that does it.
+void fzt_key_actions(const struct fzt_state *s, const struct fzt_config *cfg, struct fzt_key_actions *out);
+bool fzt_key_popup_open(const struct fzt_state *s);
+// Puts the `/` pop-up on top of the fzt you were in.
+void fzt_open_key_popup(struct fzt_state *s, const struct fzt_config *cfg);
+// What the pop-up acts on: the match or row underneath, else its folder.
+str fzt_key_popup_for(const struct fzt_state *s);
+// Picks the pop-up's vi-th visible row, as a click on it does.
+struct fzt_result fzt_click_key_popup_row(struct fzt_state *s, int64_t vi, const struct fzt_config *cfg);
+int64_t fzt_key_popup_height(const struct fzt_state *s, int64_t h);
+// Shift+Backspace: every pushed context closed, every folder left, the search cleared.
+void fzt_go_home(struct fzt_state *s, const struct fzt_config *cfg);
+// The frame row of the first tree row.
+int64_t fzt_first_item_row(const struct fzt_context *ctx, const struct fzt_config *cfg);
+// Where the `/` pop-up is drawn in a frame w wide and h tall; all 0 when closed.
+struct fzt_box {
+    int64_t x;
+    int64_t y;
+    int64_t w;
+    int64_t h;
+};
+struct fzt_box fzt_key_popup_box(const struct fzt_state *s, const struct fzt_config *cfg, int64_t w, int64_t h);
+// How many rows the tree view needs, at most h.
+int64_t fzt_fit_rows(struct fzt_state *s, const struct fzt_config *cfg, int64_t h);
+// A click on frame row row of the tree view, h rows tall.
+struct fzt_result fzt_click_unified_row_result(struct fzt_state *s, int64_t row, const struct fzt_config *cfg,
+                                               int64_t h);
+
+// --- The item editor -------------------------------------------------------------------------------
+
+// Adds new_item (taken) as the sibling after the row at cursor_idx: its index, or -1.
+int64_t fzt_add_item_after(struct fzt_context *ctx, int64_t cursor_idx, struct fzt_item *new_item);
+// Adds new_item (taken) as the first child of the row at parent_idx: its index, or -1.
+int64_t fzt_add_child_to(struct fzt_context *ctx, int64_t parent_idx, struct fzt_item *new_item);
+// Hides a row and everything under it and takes it out of its parent.
+void fzt_delete_item(struct fzt_context *ctx, int64_t idx);
+// Whether a row can be deleted: not while you are inside it.
+bool fzt_can_delete(const struct fzt_state *s, int64_t idx);
+// The menu as the menu service stores it, as JSON appended to out, leaving out property rows and
+// the `:` palette's.
+void fzt_serialize_tree(const struct fzt_context *ctx, struct buf *out);
+// A `quick` property typed into the editor; false when it is neither true nor false.
+bool fzt_parse_quick(str v, bool *quick);
+str fzt_format_quick(bool quick);
+// Tags typed as one string, separated by spaces or commas, repeats dropped (appended to out).
+void fzt_parse_tags(str s, struct fzt_strings *out);
+void fzt_format_tags(const struct fzt_strings *tags, struct buf *out);
+// Shift+Enter in one of the editor's modes, on the row under the cursor.
+void fzt_handle_shift_enter(struct fzt_state *s);
+// Takes the inspected row's property rows out of the tree.
+void fzt_cleanup_inspect(struct fzt_state *s);
+
 #endif

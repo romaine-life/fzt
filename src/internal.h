@@ -6,14 +6,21 @@
 
 #include <uniseg.h>
 
-// A text's characters at its byte offsets: fzt walks names character by character, as the
-// Rust's Vec<char> did.
-static inline bool fzt_rune_eq_fold_char(uint32_t a, uint32_t b) {
-    return fzt_to_lower(a) == fzt_to_lower(b);
-}
-
 // Stable sort of n elements of size bytes by less (a merge sort: the Rust's sort_by is stable).
 void fzt_stable_sort(void *items, size_t n, size_t size, bool (*less)(const void *a, const void *b, void *ctx),
                      void *ctx);
+
+// The `/` pop-up's half of key handling (keys.c).
+bool fzt_opens_key_popup(const struct fzt_state *s, enum fzt_key key, uint32_t ch);
+struct fzt_result fzt_handle_key_popup(struct fzt_state *s, enum fzt_key key, uint32_t ch, bool shift,
+                                       const struct fzt_config *cfg, const struct fzt_ints *sc);
+// Tab (1) or Shift+Tab (-1) in a search: complete, then step through the ranking.
+void fzt_tab_step(struct fzt_state *s, const struct fzt_config *cfg, const struct fzt_ints *sc, int64_t dir);
+
+// A key while renaming or editing a property: it goes to the text (edit.c).
+void fzt_handle_rename_key(struct fzt_state *s, enum fzt_key key, uint32_t ch);
+
+// A row picked: its item as the row shows it (depth 0 when flat).
+struct fzt_result fzt_select_row(const struct fzt_context *ctx, struct fzt_row row, const struct fzt_config *cfg);
 
 #endif
