@@ -28,4 +28,10 @@ void fzt_handle_rename_key(struct fzt_state *s, enum fzt_key key, uint32_t ch);
 // A row picked: its item as the row shows it (depth 0 when flat).
 struct fzt_result fzt_select_row(const struct fzt_context *ctx, struct fzt_row row, const struct fzt_config *cfg);
 
+// Scrolls a context the way drawing it does: visible rows in space rows.
+void fzt_scroll(struct fzt_context *ctx, size_t visible, int64_t space);
+// What Tab would complete the query (query, as text) with: the rest of the top match's name when
+// it starts with the query, case folded; set in out, false when there is none.
+bool fzt_name_ghost(const struct fzt_context *ctx, str query, struct buf *out);
+
 #endif

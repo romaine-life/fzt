@@ -968,4 +968,157 @@ void fzt_mem_screen_styled_snapshot(const struct fzt_mem_screen *m, struct buf *
 // reset at its end (MemScreen.ToANSI).
 void fzt_mem_screen_to_ansi(const struct fzt_mem_screen *m, struct buf *out);
 
+// --- The frame as data ----------------------------------------------------------------------------
+
+// One row to draw.
+struct fzt_visible_row {
+    struct buf name;
+    struct buf description;
+    int64_t depth;
+    bool is_folder;
+    bool is_selected;
+    bool is_top_match;
+    // Its tags; has_tags false where the Go fzt's is nil.
+    bool has_tags;
+    struct fzt_strings tags;
+    // The row's tags the current tag search resolved to (nil when none).
+    struct fzt_strings matched_tags;
+    // A `/` pop-up row's keys, drawn as keycaps.
+    bool has_keys;
+    struct fzt_strings keys;
+    // A checklist's row: Enter ticks it.
+    bool checkbox;
+    bool ticked;
+};
+
+struct fzt_visible_rows {
+    struct fzt_visible_row *items;
+    size_t len;
+    size_t cap;
+};
+
+// The search box.
+struct fzt_prompt_state {
+    // "search" or "nav", or the app's prompt mode.
+    struct buf mode;
+    struct buf icon;
+    // The folders the search is in, outermost first (nil when none).
+    struct fzt_strings scope_path;
+    struct buf query;
+    int64_t cursor;
+    // What Tab would complete the query with.
+    struct buf ghost;
+    // Shown while nothing is typed.
+    struct buf hint;
+    bool has_tag_terms;
+    struct fzt_tag_terms tag_terms;
+    // The `/` pop-up is open: the rows are its actions.
+    bool key_popup;
+    struct buf key_popup_for;
+};
+
+// The chrome.
+struct fzt_ui_state {
+    struct buf title;
+    struct buf title_pos;
+    struct buf label;
+    bool border;
+    int64_t tree_offset;
+    int64_t total_visible;
+};
+
+// Lays the view out for a frame h tall: what drawing it does to the state. The `/` pop-up is
+// drawn over the menu, each scrolled in its box.
+void fzt_layout(struct fzt_state *s, const struct fzt_config *cfg, int64_t h);
+// Every visible row, as data, appended to out.
+void fzt_visible_rows_data(const struct fzt_state *s, struct fzt_visible_rows *out);
+void fzt_visible_rows_drop(struct fzt_visible_rows *rows);
+void fzt_prompt_state(const struct fzt_state *s, struct fzt_prompt_state *out);
+void fzt_prompt_state_drop(struct fzt_prompt_state *p);
+void fzt_ui_state(const struct fzt_state *s, const struct fzt_config *cfg, struct fzt_ui_state *out);
+void fzt_ui_state_drop(struct fzt_ui_state *u);
+
+// --- The renderer ---------------------------------------------------------------------------------
+
+// The sync icon drawn red: the background check couldn't sign in or reach the menu.
+#define FZT_SYNC_FAILED_ICON "!"
+
+// The style of the character at index i of a text being drawn.
+typedef struct fzt_style (*fzt_style_at)(const void *data, size_t i);
+
+// Draws text from column x one grapheme cluster per cell, each as wide as a terminal shows it,
+// while it fits in max_w columns, each cluster in style(data, the index of its first character).
+// Returns the columns drawn.
+int64_t fzt_draw_clusters(struct fzt_canvas *c, int64_t x, int64_t y, str text, int64_t max_w, fzt_style_at style,
+                          const void *data);
+// Draws text in one style, while it fits in max_w columns; returns the columns drawn.
+int64_t fzt_draw_text(struct fzt_canvas *c, int64_t x, int64_t y, str text, struct fzt_style style, int64_t max_w);
+// Draws the tree view, or with the `/` pop-up open, the view faded under the pop-up (Go:
+// drawUnified), w wide and h tall from row start_y. Drawing scrolls the state.
+void fzt_draw_unified(struct fzt_canvas *c, struct fzt_state *s, const struct fzt_config *cfg, int64_t w,
+                      int64_t start_y, int64_t h);
+// Draws the tree view: the border, the panel, the search box, the headers and the rows (Go:
+// drawTree).
+void fzt_draw_tree(struct fzt_canvas *c, struct fzt_state *s, const struct fzt_config *cfg, int64_t w,
+                   int64_t start_y, int64_t h);
+// Draws the border's top edge with its title, sync icon and label (Go: drawBorderTopWithTitle).
+// Title styles: 0 the title's cyan, 1 green, 2 red, 3 neutral, 4 the nav mode's colour, 5 the
+// search mode's. A pulse draws the title reversed.
+void fzt_draw_border_top_with_title(struct fzt_canvas *c, int64_t w, int64_t y, str title, str pos,
+                                    int32_t title_style, bool pulse, str sync_icon, str label);
+
+// --- The headless session -------------------------------------------------------------------------
+
+// A drawn frame: the screen as ANSI text, and where the cursor is (-1 when hidden).
+struct fzt_session_frame {
+    struct buf ansi;
+    int64_t cursor_x;
+    int64_t cursor_y;
+};
+
+void fzt_session_frame_drop(struct fzt_session_frame *f);
+
+// One open tree view, drawn into screen.
+struct fzt_session {
+    struct fzt_state state;
+    struct fzt_config cfg;
+    struct fzt_ints search_cols;
+    struct fzt_mem_screen screen;
+    int64_t width;
+    int64_t height;
+};
+
+// The prompt mode an input leaf opens.
+#define FZT_INPUT_MODE "input"
+
+// Copies the app's identity and settings from its config onto the state, as the Go renderer does
+// before adding the palette (applyFrontendConfig).
+void fzt_apply_frontend_config(struct fzt_state *s, const struct fzt_config *cfg);
+// A tree view over items (taken), with cfg (taken), w by h, with the `:` palette added (naming
+// engine_version as fzt's version) unless the config hides it.
+void fzt_session_init(struct fzt_session *v, struct fzt_items *items, struct fzt_config *cfg, int64_t w, int64_t h,
+                      str engine_version);
+void fzt_session_drop(struct fzt_session *v);
+// Draws the view and answers its frame in f. With fit_height the frame is only the rows the view
+// needs.
+void fzt_session_render(struct fzt_session *v, struct fzt_session_frame *f);
+// Changes the size and draws again.
+void fzt_session_resize(struct fzt_session *v, int64_t w, int64_t h, struct fzt_session_frame *f);
+// Handles a key, then draws.
+struct fzt_result fzt_session_handle_key(struct fzt_session *v, enum fzt_key key, uint32_t ch, bool shift,
+                                         struct fzt_session_frame *f);
+// Handles a click on frame row row, then draws.
+struct fzt_result fzt_session_click_row(struct fzt_session *v, int64_t row, struct fzt_session_frame *f);
+// Sets the label on the border's top left.
+void fzt_session_set_label(struct fzt_session *v, str label);
+// The link of the row under the cursor, if it is one, set in out.
+void fzt_session_selected_url(const struct fzt_session *v, struct buf *out);
+// The link of the item a pick came from, if it is one, set in out (Go: ActionURL).
+void fzt_action_url(const struct fzt_result *res, struct buf *out);
+// Runs a pick's palette command, as the Go renderer does after each key (Go: tui.ProcessAction): a
+// `:` palette row runs here and answers "" (the search cleared) or the app's action; with the
+// states inspector on, a pick is only noted; an input leaf opens the text box for its text. Any
+// other action comes back as it was. The answer is set in out.
+void fzt_process_action(struct fzt_state *s, str action, struct buf *out);
+
 #endif
