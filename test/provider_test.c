@@ -136,6 +136,7 @@ static void dir_provider_follows_links(void) {
     // Links need Developer Mode or an elevated process on Windows; without, there is nothing to
     // check here, as the Rust's test found.
     if (make_link(&dir, "real", "dirlink", true) != status_ok) {
+        fprintf(stderr, "provider_test: dir_provider_follows_links SKIPPED: symbolic links unavailable here\n");
         dir_drop(&dir);
         return;
     }
