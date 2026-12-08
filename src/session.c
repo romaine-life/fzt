@@ -88,7 +88,7 @@ void fzt_session_set_label(struct fzt_session *v, str label) {
     fzt_set(&v->cfg.label, label);
 }
 
-static bool is_url(const struct fzt_item *it) {
+static bool action_is_url(const struct fzt_item *it) {
     return it->has_action && str_eq(fzt_str(&it->action_kind), STR("url"));
 }
 
@@ -98,13 +98,13 @@ void fzt_session_selected_url(const struct fzt_session *v, struct buf *out) {
     fzt_tree_visible_items(&v->state, &visible);
     if (ctx->tree_cursor >= 0 && (size_t)ctx->tree_cursor < visible.len) {
         const struct fzt_item *it = fzt_row_item(ctx, visible.items[ctx->tree_cursor]);
-        if (is_url(it)) fzt_set(out, fzt_str(&it->action_target));
+        if (action_is_url(it)) fzt_set(out, fzt_str(&it->action_target));
     }
     fzt_list_drop(&visible);
 }
 
 void fzt_action_url(const struct fzt_result *res, struct buf *out) {
-    if (res->has_item && is_url(&res->item)) fzt_set(out, fzt_str(&res->item.action_target));
+    if (res->has_item && action_is_url(&res->item)) fzt_set(out, fzt_str(&res->item.action_target));
 }
 
 // The row a pick came from, copied into out: the cursor's, else the top match (Go:

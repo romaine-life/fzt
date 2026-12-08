@@ -60,7 +60,7 @@ static size_t encode(uint32_t r, char out[4]) {
     return 4;
 }
 
-static void set(struct fzt_canvas *c, int64_t x, int64_t y, uint32_t ch, struct fzt_style style) {
+static void put(struct fzt_canvas *c, int64_t x, int64_t y, uint32_t ch, struct fzt_style style) {
     char b[4];
     size_t n = encode(ch, b);
     c->set_content(c->self, x, y, (str){b, n}, style);
@@ -267,17 +267,17 @@ static void draw_panel(struct fzt_canvas *c, const struct fzt_panel *p, int64_t 
     int64_t left = border_offset;
     int64_t right = w - border_offset - 1;
     int64_t bottom = y + FZT_PANEL_ROWS - 1;
-    set(c, left, y, 0x250C, edge);
-    set(c, right, y, 0x2510, edge);
-    set(c, left, bottom, 0x2514, edge);
-    set(c, right, bottom, 0x2518, edge);
+    put(c, left, y, 0x250C, edge);
+    put(c, right, y, 0x2510, edge);
+    put(c, left, bottom, 0x2514, edge);
+    put(c, right, bottom, 0x2518, edge);
     for (int64_t x = left + 1; x < right; x++) {
-        set(c, x, y, 0x2500, edge);
-        set(c, x, bottom, 0x2500, edge);
+        put(c, x, y, 0x2500, edge);
+        put(c, x, bottom, 0x2500, edge);
     }
     for (int64_t row = y + 1; row < bottom; row++) {
-        set(c, left, row, 0x2502, edge);
-        set(c, right, row, 0x2502, edge);
+        put(c, left, row, 0x2502, edge);
+        put(c, right, row, 0x2502, edge);
     }
     fzt_draw_text(c, left + 2, y, STR(" command output "), fg_style(FZT_BORDER_FG), right - left - 3);
     int64_t x = left + 2;
@@ -364,8 +364,8 @@ static void draw_tick_count(struct fzt_canvas *c, const struct fzt_state *s, int
     fzt_items_drop(&ticked);
     int64_t lw = width_of(fzt_str(&label));
     int64_t x = right - lw - 2;
-    set(c, x, y, FZT_TICKED_ICON, on(fg_style(FZT_TICKED_FG), bgc));
-    set(c, x + 1, y, ' ', bg_style(bgc));
+    put(c, x, y, FZT_TICKED_ICON, on(fg_style(FZT_TICKED_FG), bgc));
+    put(c, x + 1, y, ' ', bg_style(bgc));
     fzt_draw_text(c, x + 2, y, fzt_str(&label), on(fg_style(FZT_HINT_FG), bgc), lw);
     fzt_text_drop(&label);
 }
@@ -409,26 +409,26 @@ static int64_t draw_prompt_bar(struct fzt_canvas *c, const struct fzt_state *s, 
     }
     int64_t prompt_len = 2;
 
-    set(c, border_offset, y, 0x250C, border_style);
-    for (int64_t x = border_offset + 1; x < w - border_offset - 1; x++) set(c, x, y, 0x2500, border_style);
-    set(c, w - border_offset - 1, y, 0x2510, border_style);
+    put(c, border_offset, y, 0x250C, border_style);
+    for (int64_t x = border_offset + 1; x < w - border_offset - 1; x++) put(c, x, y, 0x2500, border_style);
+    put(c, w - border_offset - 1, y, 0x2510, border_style);
     y++;
 
-    set(c, border_offset, y, 0x2502, border_style);
-    for (int64_t x = border_offset + 1; x < w - border_offset - 1; x++) set(c, x, y, ' ', bg_style(prompt_bg));
-    set(c, w - border_offset - 1, y, 0x2502, border_style);
+    put(c, border_offset, y, 0x2502, border_style);
+    for (int64_t x = border_offset + 1; x < w - border_offset - 1; x++) put(c, x, y, ' ', bg_style(prompt_bg));
+    put(c, w - border_offset - 1, y, 0x2502, border_style);
 
     int64_t px = border_offset + 1;
     int64_t pw = w - border_offset * 2 - 2;
-    set(c, px, y, prompt_icon, prompt_icon_style);
-    set(c, px + 1, y, ' ', bg_style(prompt_bg));
+    put(c, px, y, prompt_icon, prompt_icon_style);
+    put(c, px + 1, y, ' ', bg_style(prompt_bg));
     int64_t tx = px + prompt_len;
 
     int64_t scope_len = 0;
     if (s->contexts.len > 1 && ctx->has_prompt_icon) {
-        set(c, tx + scope_len, y, ctx->prompt_icon, on(fg_style(FZT_PATH_FG), prompt_bg));
+        put(c, tx + scope_len, y, ctx->prompt_icon, on(fg_style(FZT_PATH_FG), prompt_bg));
         scope_len++;
-        set(c, tx + scope_len, y, ' ', bg_style(prompt_bg));
+        put(c, tx + scope_len, y, ' ', bg_style(prompt_bg));
         scope_len++;
     }
 
@@ -446,7 +446,7 @@ static int64_t draw_prompt_bar(struct fzt_canvas *c, const struct fzt_state *s, 
             str name = fzt_item_name(&ctx->all_items.items[p]);
             fzt_draw_text(c, tx + scope_len, y, name, locked, pw - prompt_len - scope_len);
             scope_len += width_of(name);
-            set(c, tx + scope_len, y, ' ', locked);
+            put(c, tx + scope_len, y, ' ', locked);
             scope_len++;
         }
     }
@@ -511,9 +511,9 @@ static int64_t draw_prompt_bar(struct fzt_canvas *c, const struct fzt_state *s, 
     if (fzt_has_checklist(s)) draw_tick_count(c, s, w - border_offset - 2, y, prompt_bg);
     y++;
 
-    set(c, border_offset, y, 0x2514, border_style);
-    for (int64_t x = border_offset + 1; x < w - border_offset - 1; x++) set(c, x, y, 0x2500, border_style);
-    set(c, w - border_offset - 1, y, 0x2518, border_style);
+    put(c, border_offset, y, 0x2514, border_style);
+    for (int64_t x = border_offset + 1; x < w - border_offset - 1; x++) put(c, x, y, 0x2500, border_style);
+    put(c, w - border_offset - 1, y, 0x2518, border_style);
     return y + 1;
 }
 
@@ -530,7 +530,7 @@ static void draw_scroll_thumb(struct fzt_canvas *c, int64_t x, int64_t top, int6
     if (offset < 0) offset = 0;
     if (offset > max_offset) offset = max_offset;
     int64_t start = (offset * (space - thumb) + max_offset / 2) / max_offset;
-    for (int64_t i = start; i < start + thumb; i++) set(c, x, top + i, 0x2588, fg_style(FZT_BORDER_FG));
+    for (int64_t i = start; i < start + thumb; i++) put(c, x, top + i, 0x2588, fg_style(FZT_BORDER_FG));
 }
 
 // A row's field over the row's style, in the field's own colours where its input gave some (Go:
@@ -568,7 +568,7 @@ static void draw_tree_row(struct fzt_canvas *c, struct fzt_row row, bool is_sele
     bool has_bg = is_selected || is_top_match;
     struct fzt_style plain = has_bg ? bg_style(FZT_SELECTION_BG) : (struct fzt_style){0};
     if (has_bg) {
-        for (int64_t x = border_offset; x < w - border_offset; x++) set(c, x, y, ' ', bg_style(FZT_SELECTION_BG));
+        for (int64_t x = border_offset; x < w - border_offset; x++) put(c, x, y, ' ', bg_style(FZT_SELECTION_BG));
     }
 
     int64_t x = border_offset;
@@ -580,7 +580,7 @@ static void draw_tree_row(struct fzt_canvas *c, struct fzt_row row, bool is_sele
     x += 2;
 
     int64_t indent = row_indent(depth, cfg);
-    for (int64_t i = 0; i < indent; i++) set(c, x + i, y, ' ', plain);
+    for (int64_t i = 0; i < indent; i++) put(c, x + i, y, ' ', plain);
     x += indent;
 
     bool check = fzt_is_check_row(ctx, item);
@@ -603,9 +603,9 @@ static void draw_tree_row(struct fzt_canvas *c, struct fzt_row row, bool is_sele
         icon_style = fg_style(FZT_FILE_ICON_FG);
     }
     if (has_bg) icon_style.bg = FZT_SELECTION_BG;
-    set(c, x, y, icon, icon_style);
+    put(c, x, y, icon, icon_style);
     x += 2;
-    set(c, x, y, ' ', plain);
+    put(c, x, y, ' ', plain);
     x += 1;
 
     str name = fzt_item_name(item);
@@ -637,16 +637,16 @@ static void draw_tree_row(struct fzt_canvas *c, struct fzt_row row, bool is_sele
 
 static void draw_border_bottom(struct fzt_canvas *c, int64_t w, int64_t y) {
     struct fzt_style style = fg_style(FZT_BORDER_FG);
-    set(c, 0, y, 0x2514, style);
-    for (int64_t x = 1; x < w - 1; x++) set(c, x, y, 0x2500, style);
-    set(c, w - 1, y, 0x2518, style);
+    put(c, 0, y, 0x2514, style);
+    for (int64_t x = 1; x < w - 1; x++) put(c, x, y, 0x2500, style);
+    put(c, w - 1, y, 0x2518, style);
 }
 
 static void draw_border_sides(struct fzt_canvas *c, int64_t w, int64_t top_y, int64_t bottom_y) {
     struct fzt_style style = fg_style(FZT_BORDER_FG);
     for (int64_t y = top_y + 1; y < bottom_y; y++) {
-        set(c, 0, y, 0x2502, style);
-        set(c, w - 1, y, 0x2502, style);
+        put(c, 0, y, 0x2502, style);
+        put(c, w - 1, y, 0x2502, style);
     }
 }
 
@@ -692,7 +692,7 @@ void fzt_draw_tree(struct fzt_canvas *c, struct fzt_state *s, const struct fzt_c
         }
         y++;
         for (int64_t sx = border_offset + 1; sx < w - border_offset; sx++) {
-            set(c, sx, y, 0x2500, fg_style(FZT_SEPARATOR_FG));
+            put(c, sx, y, 0x2500, fg_style(FZT_SEPARATOR_FG));
         }
         y++;
     }
@@ -713,7 +713,7 @@ void fzt_draw_tree(struct fzt_canvas *c, struct fzt_state *s, const struct fzt_c
         bool is_top_match = has_query && (int64_t)row.idx == top_match && !is_selected;
         draw_tree_row(c, row, is_selected, is_top_match, ctx, cfg, border_offset, y + i, row_w, name_col);
         if (fzt_strings_has(&s->overruns, fzt_str(&fzt_row_item(ctx, row)->path))) {
-            set(c, row_w - border_offset - 2, y + i, '!', bold(fg_style(FZT_TITLE_ERROR_FG)));
+            put(c, row_w - border_offset - 2, y + i, '!', bold(fg_style(FZT_TITLE_ERROR_FG)));
         }
     }
 
@@ -742,9 +742,9 @@ static int64_t title_cell(struct uniseg_cluster cl) {
 void fzt_draw_border_top_with_title(struct fzt_canvas *c, int64_t w, int64_t y, str title, str pos,
                                     int32_t title_style, bool pulse, str sync_icon, str label) {
     struct fzt_style border_style = fg_style(FZT_BORDER_FG);
-    set(c, 0, y, 0x250C, border_style);
-    for (int64_t x = 1; x < w - 1; x++) set(c, x, y, 0x2500, border_style);
-    set(c, w - 1, y, 0x2510, border_style);
+    put(c, 0, y, 0x250C, border_style);
+    for (int64_t x = 1; x < w - 1; x++) put(c, x, y, 0x2500, border_style);
+    put(c, w - 1, y, 0x2510, border_style);
 
     if (title.len > 0) {
         int64_t max_title = w - 6;
@@ -775,7 +775,7 @@ void fzt_draw_border_top_with_title(struct fzt_canvas *c, int64_t w, int64_t y, 
                                              : FZT_TITLE_FG;
         struct fzt_style t_style = bold(fg_style(color));
         if (pulse) t_style.attrs |= FZT_REVERSE;
-        set(c, start_x, y, ' ', border_style);
+        put(c, start_x, y, ' ', border_style);
         int64_t x = start_x + 1;
         rest = str_slice(title, 0, fits);
         state = -1;
@@ -783,12 +783,12 @@ void fzt_draw_border_top_with_title(struct fzt_canvas *c, int64_t w, int64_t y, 
             struct uniseg_cluster cl = uniseg_first_grapheme_cluster(rest, state);
             int64_t n = title_cell(cl);
             c->set_content(c->self, x, y, cl.cluster, t_style);
-            if (n == 2 && width_of(cl.cluster) < 2) set(c, x + 1, y, ' ', t_style);
+            if (n == 2 && width_of(cl.cluster) < 2) put(c, x + 1, y, ' ', t_style);
             x += n;
             rest = cl.rest;
             state = cl.state;
         }
-        set(c, x, y, ' ', border_style);
+        put(c, x, y, ' ', border_style);
     }
 
     if (sync_icon.len > 0) {
@@ -797,18 +797,18 @@ void fzt_draw_border_top_with_title(struct fzt_canvas *c, int64_t w, int64_t y, 
         if (i_start > 2) {
             struct fzt_style i_style = str_eq(sync_icon, STR(FZT_SYNC_FAILED_ICON)) ? fg_style(FZT_SYNC_FAILED_FG)
                                                                                      : fg_style(FZT_SYNC_ICON_FG);
-            set(c, i_start, y, ' ', border_style);
+            put(c, i_start, y, ' ', border_style);
             size_t at = 0;
-            for (int64_t i = 0; at < sync_icon.len; i++) set(c, i_start + 1 + i, y, fzt_utf8_next(sync_icon, &at), i_style);
-            set(c, i_start + 1 + n, y, ' ', border_style);
+            for (int64_t i = 0; at < sync_icon.len; i++) put(c, i_start + 1 + i, y, fzt_utf8_next(sync_icon, &at), i_style);
+            put(c, i_start + 1 + n, y, ' ', border_style);
         }
     }
 
     if (label.len > 0) {
         int64_t l_start = 2;
-        set(c, l_start, y, ' ', border_style);
+        put(c, l_start, y, ' ', border_style);
         int64_t lw = fzt_draw_text(c, l_start + 1, y, label, fg_style(FZT_LABEL_FG), w - 6 > 0 ? w - 6 : 0);
-        set(c, l_start + 1 + lw, y, ' ', border_style);
+        put(c, l_start + 1 + lw, y, ' ', border_style);
     }
 }
 
