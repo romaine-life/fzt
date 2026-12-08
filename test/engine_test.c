@@ -237,6 +237,10 @@ static void a_bad_menu_is_an_error(void) {
     struct fzt_items items = {0};
     CHECK(!load("name: x", &items));
     fzt_items_drop(&items);
+    // A tag comes back from libyaml longer than it was typed (`!!str` is tag:yaml.org,2002:str):
+    // in a menu shorter than that it is still read whole, so these children are a string.
+    CHECK(!load("- children: !!str 3", &items));
+    fzt_items_drop(&items);
     CHECK(!load("- [a]", &items));
     fzt_items_drop(&items);
     CHECK(load("", &items));

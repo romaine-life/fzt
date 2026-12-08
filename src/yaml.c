@@ -71,8 +71,7 @@ static size_t new_node(struct doc *d, enum node_kind kind) {
     return fzt_size_sub(d->nodes.len, 1);
 }
 
-// A name libyaml hands over (an anchor or a tag) ends in a zero; it is a piece of the input, so it
-// is never longer than limit, the input's length.
+// A name libyaml hands over (an anchor or a tag) ends in a zero, and is never longer than limit.
 static str c_text(const yaml_char_t *s, size_t limit) {
     if (s == nullptr) return (str){"", 0};
     size_t n = 0;
@@ -84,12 +83,16 @@ static str c_text(const yaml_char_t *s, size_t limit) {
 // rule; libyaml has no accessors of its own). Each copies the payload union out once its type is
 // checked.
 
+#define DEFAULT_TAG_PREFIX "tag:yaml.org,2002:"
+
 static bool event_scalar(const yaml_event_t *ev, str *value, str *anchor, str *tag, bool *plain, size_t limit) {
     if (ev->type != YAML_SCALAR_EVENT) return false;
     typeof(ev->data) data = ev->data;
     *value = (str){(const char *)data.scalar.value, data.scalar.length};
     *anchor = c_text(data.scalar.anchor, limit);
-    *tag = c_text(data.scalar.tag, limit);
+    // A tag comes back expanded: its handle's prefix, a %TAG directive's (a piece of the input) or
+    // a default one (`!!` is tag:yaml.org,2002:, the longer), then its suffix from the input.
+    *tag = c_text(data.scalar.tag, fzt_size_add(limit, sizeof DEFAULT_TAG_PREFIX));
     *plain = data.scalar.style == YAML_PLAIN_SCALAR_STYLE;
     return true;
 }

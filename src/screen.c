@@ -154,13 +154,16 @@ void fzt_mem_screen_styled_snapshot(const struct fzt_mem_screen *m, struct buf *
 }
 
 // A style as ix/tui's commands: a reset, the colours, then the attributes.
-static struct tui_color term_color(fzt_color c) {
+// A colour as ix/tui takes it; false for the terminal's default.
+static bool term_color(fzt_color c, struct tui_color *out) {
     if (fzt_color_is_rgb(c)) {
-        return tui_rgb((uint8_t)((c >> 16U) & 0xffU), (uint8_t)((c >> 8U) & 0xffU), (uint8_t)(c & 0xffU));
+        *out = tui_rgb((uint8_t)((c >> 16U) & 0xffU), (uint8_t)((c >> 8U) & 0xffU), (uint8_t)(c & 0xffU));
+        return true;
     }
     uint8_t n;
-    if (fzt_color_index(c, &n)) return tui_indexed(n);
-    return TUI_RESET;
+    if (!fzt_color_index(c, &n)) return false;
+    *out = tui_indexed(n);
+    return true;
 }
 
 void fzt_style_commands(struct buf *out, struct fzt_style st) {
@@ -176,9 +179,13 @@ void fzt_style_commands(struct buf *out, struct fzt_style st) {
         {FZT_STRIKETHROUGH, tui_attr_crossed_out},
         {FZT_BLINK, tui_attr_slow_blink},
     };
+    // ix/tui's commands write to a buf with its allocator; out may be fzt's {0}.
+    fzt_add(out, STR(""));
+    // The reset leaves the default colours, so only the others are written.
     tui_cmd_set_attribute(out, tui_attr_reset);
-    tui_cmd_set_foreground(out, term_color(st.fg));
-    tui_cmd_set_background(out, term_color(st.bg));
+    struct tui_color c;
+    if (term_color(st.fg, &c)) tui_cmd_set_foreground(out, c);
+    if (term_color(st.bg, &c)) tui_cmd_set_background(out, c);
     for (size_t i = 0; i < sizeof attrs / sizeof attrs[0]; i++) {
         if ((st.attrs & attrs[i].bit) != 0) tui_cmd_set_attribute(out, attrs[i].attr);
     }

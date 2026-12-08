@@ -32,11 +32,14 @@ static size_t escape_len(str s, size_t at) {
         while (j < n && b[j] != 0x07 && b[j] != 0x1b) j++;
         if (j >= n) return 0;
         if (b[j] == 0x07) return fzt_size_sub(fzt_size_add(j, 1), at);
-        return fzt_size_add(j, 1) < n && b[fzt_size_add(j, 1)] == '\\' ? fzt_size_sub(fzt_size_add(j, 2), at) : 0;
+        size_t k = fzt_size_add(j, 1);
+        return k < n && b[k] == '\\' ? fzt_size_sub(fzt_size_add(k, 1), at) : 0;
     }
     case '(':
-    case ')':
-        return fzt_size_add(at, 2) < n && (is_digit(b[fzt_size_add(at, 2)]) || is_alpha(b[fzt_size_add(at, 2)])) ? 3 : 0;
+    case ')': {
+        size_t k = fzt_size_add(at, 2);
+        return k < n && (is_digit(b[k]) || is_alpha(b[k])) ? 3 : 0;
+    }
     default:
         return 0;
     }

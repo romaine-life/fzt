@@ -20,11 +20,12 @@ host session and `src/terminal.c` the terminal loop. `include/fzt.h` is the whol
 
 ## Building
 
-With Ammon and its pinned toolchain, beside checkouts of what `uses` names and ix/logline (ix/platform's
-headers read it):
+With Ammon and its pinned toolchain, beside checkouts of what `uses` names, what they use in turn
+(ix/pcre2-world, through ix/logline), and ix/ix's C branch (c-ixexe), whose `release/outside.pin`
+pins libyaml and the others' outside code:
 
 ```sh
-ammon . --name fzt --with base=<ix/base> --with decl=<ix/decl> --with platform=<ix/platform> --with logline=<ix/logline> --with tui=<ix/tui> --with uniseg=<ix/uniseg>
+ammon . --name fzt --outside <ix/ix>/release/outside.pin --with ix/base=<ix/base> --with ix/decl=<ix/decl> --with ix/logline=<ix/logline> --with ix/pcre2-world=<ix/pcre2-world> --with ix/platform=<ix/platform> --with ix/tui=<ix/tui> --with ix/uniseg=<ix/uniseg>
 ```
 
 The tests (`test/`, the Rust's tests ported) run under ASan and UBSan, and a test that leaks fails.
@@ -142,7 +143,8 @@ All in `core/input.go`:
 ## Dependencies
 
 - ix/base, ix/decl (the host's JSON), ix/platform (files, threads, the terminal), ix/tui (escape
-  codes and the parser of what a terminal sends) and ix/uniseg (cells), as `uses` lists them.
+  codes and the parser of what a terminal sends) and ix/uniseg (cells), as `uses` lists them, with
+  ix/logline, whose header ix/platform's includes.
 - libyaml 0.2.5, pinned on the world's list (ix/ix `release/outside.pin`) and named in `uses`.
 
 ## Change Log

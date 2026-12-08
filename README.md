@@ -71,9 +71,9 @@ Where the C differs from the Rust:
   by number (`38;5;n`), as ix/tui writes every palette colour, not by their classic codes. A paste
   arrives whole and is handed to the menu as the keys it is made of, as tcell handed it over.
 - **The screen's ANSI text** (`fzt_mem_screen_to_ansi`, MemScreen.ToANSI) is written with ix/tui's
-  commands, as the terminal loop draws: a style is a reset, its colours, then its attributes, each
-  its own sequence, with palette colours by number, where the Rust wrote one combined SGR sequence.
-  It reads the same.
+  commands, as the terminal loop draws: a style is a reset, its colours (none for the default),
+  then its attributes, each its own sequence, with palette colours by number, where the Rust wrote
+  one combined SGR sequence. It reads the same.
 - **The heartbeat** is gone: the Rust's loop also woke every 200 ms; the C wakes only for an event,
   a title's flash ending or the sync countdown (ORD-166).
 - **The loop's background loads** (the searched folders, the menu check) are waited for as the menu
@@ -95,17 +95,18 @@ Where the C differs from the Rust:
   ix/platform has; `vt.rs`'s, from what a terminal sends to what the engine gets, through ix/tui's
   parser, with kitty's protocol for the three `the_three_keyboard_protocols_carry_shift` read; and
   a served menu driven end to end).
-- `uses`: the components fzt builds with, and libyaml, which the world's list of outside code
-  (ix/ix `release/outside.pin`, kb c-world-outside-code) pins.
+- `uses`: what fzt builds with: ix/base, ix/decl, ix/logline (ix/platform's header reads it),
+  ix/platform, ix/tui and ix/uniseg, and libyaml, which the world's list of outside code (ix/ix
+  `release/outside.pin`, kb c-world-outside-code) pins.
 - `prefix`: the prefix every non-static name carries, `fzt_` (and `FZT_` for macros).
-- `uses`: the components it uses: ix/base, ix/decl, ix/platform, ix/tui and ix/uniseg.
 
 ## Build and test
 
-With Ammon and its pinned toolchain (romaine-life/ammon), beside checkouts of what `uses` names
-and ix/logline (ix/platform's headers read it):
+With Ammon and its pinned toolchain (romaine-life/ammon), beside checkouts of what `uses` names,
+what they use in turn (ix/pcre2-world, through ix/logline), and ix/ix's C branch (c-ixexe), whose
+`release/outside.pin` pins libyaml and the others' outside code:
 
-    ammon . --name fzt --with base=<ix/base> --with decl=<ix/decl> --with platform=<ix/platform> --with logline=<ix/logline> --with tui=<ix/tui> --with uniseg=<ix/uniseg>
+    ammon . --name fzt --outside <ix/ix>/release/outside.pin --with ix/base=<ix/base> --with ix/decl=<ix/decl> --with ix/logline=<ix/logline> --with ix/pcre2-world=<ix/pcre2-world> --with ix/platform=<ix/platform> --with ix/tui=<ix/tui> --with ix/uniseg=<ix/uniseg>
 
 The tests run under ASan and UBSan, and a test that leaks fails.
 
