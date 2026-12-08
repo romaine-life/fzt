@@ -31,8 +31,8 @@ static void styled_copy(struct fzt_styled_fields *to, const struct fzt_styled_fi
 }
 
 static void styled_drop(struct fzt_styled_fields *f) {
-    for (size_t i = 0; i < f->len; i++) fzt_list_drop(&f->items[i]);
-    fzt_list_drop(f);
+    for (size_t i = 0; i < f->len; i++) FZT_LIST_DROP(&f->items[i]);
+    FZT_LIST_DROP(f);
 }
 
 void fzt_item_copy(struct fzt_item *to, const struct fzt_item *from) {
@@ -63,7 +63,7 @@ void fzt_item_copy(struct fzt_item *to, const struct fzt_item *from) {
 
 void fzt_item_drop(struct fzt_item *it) {
     fzt_strings_drop(&it->fields);
-    fzt_list_drop(&it->children);
+    FZT_LIST_DROP(&it->children);
     fzt_text_drop(&it->path);
     fzt_text_drop(&it->input);
     fzt_text_drop(&it->action_kind);
@@ -79,7 +79,7 @@ void fzt_item_drop(struct fzt_item *it) {
 
 void fzt_items_drop(struct fzt_items *list) {
     for (size_t i = 0; i < list->len; i++) fzt_item_drop(&list->items[i]);
-    fzt_list_drop(list);
+    FZT_LIST_DROP(list);
 }
 
 struct fzt_item *fzt_items_push(struct fzt_items *list) {
@@ -101,7 +101,7 @@ void fzt_command_items_drop(struct fzt_command_items *c) {
         fzt_text_drop(&it->action);
         fzt_command_items_drop(&it->children);
     }
-    fzt_list_drop(c);
+    FZT_LIST_DROP(c);
 }
 
 void fzt_command_items_copy(struct fzt_command_items *to, const struct fzt_command_items *from) {
@@ -117,9 +117,9 @@ void fzt_command_items_copy(struct fzt_command_items *to, const struct fzt_comma
 }
 
 void fzt_config_drop(struct fzt_config *cfg) {
-    fzt_list_drop(&cfg->nth);
-    fzt_list_drop(&cfg->accept_nth);
-    fzt_list_drop(&cfg->search_cols);
+    FZT_LIST_DROP(&cfg->nth);
+    FZT_LIST_DROP(&cfg->accept_nth);
+    FZT_LIST_DROP(&cfg->search_cols);
     fzt_text_drop(&cfg->title);
     fzt_text_drop(&cfg->title_pos);
     fzt_text_drop(&cfg->label);
@@ -140,7 +140,7 @@ void fzt_matches_clear(struct fzt_matches *m) {
 
 void fzt_matches_drop(struct fzt_matches *m) {
     fzt_matches_clear(m);
-    fzt_list_drop(m);
+    FZT_LIST_DROP(m);
 }
 
 void fzt_matches_copy(struct fzt_matches *to, const struct fzt_matches *from) {
@@ -211,9 +211,9 @@ void fzt_key_actions_drop(struct fzt_key_actions *a) {
         fzt_text_drop(&a->items[i].verb);
         fzt_text_drop(&a->items[i].desc);
         fzt_strings_drop(&a->items[i].keys);
-        fzt_list_drop(&a->items[i].press);
+        FZT_LIST_DROP(&a->items[i].press);
     }
-    fzt_list_drop(a);
+    FZT_LIST_DROP(a);
 }
 
 // A merge sort over n elements of size bytes, stable as the Rust's sort_by.

@@ -23,17 +23,17 @@ int64_t fzt_find_in_all(const struct fzt_context *ctx, const struct fzt_match *m
 }
 
 static void scopes_drop(struct fzt_scopes *scope) {
-    for (size_t i = 0; i < scope->len; i++) fzt_list_drop(&scope->items[i].query);
-    fzt_list_drop(scope);
+    for (size_t i = 0; i < scope->len; i++) FZT_LIST_DROP(&scope->items[i].query);
+    FZT_LIST_DROP(scope);
 }
 
 void fzt_context_drop(struct fzt_context *ctx) {
     fzt_items_drop(&ctx->all_items);
-    fzt_list_drop(&ctx->items);
+    FZT_LIST_DROP(&ctx->items);
     fzt_matches_drop(&ctx->filtered);
-    fzt_list_drop(&ctx->query);
+    FZT_LIST_DROP(&ctx->query);
     fzt_tag_terms_clear(&ctx->tag_terms);
-    fzt_list_drop(&ctx->tag_terms);
+    FZT_LIST_DROP(&ctx->tag_terms);
     fzt_flags_drop(&ctx->tree_expanded);
     fzt_flags_drop(&ctx->query_expanded);
     scopes_drop(&ctx->scope);
@@ -58,7 +58,7 @@ const struct fzt_context *fzt_top_c(const struct fzt_state *s) {
 
 void fzt_state_drop(struct fzt_state *s) {
     for (size_t i = 0; i < s->contexts.len; i++) fzt_context_drop(&s->contexts.items[i]);
-    fzt_list_drop(&s->contexts);
+    FZT_LIST_DROP(&s->contexts);
     fzt_strings_drop(&s->version_registry);
     fzt_text_drop(&s->title_override);
     fzt_command_items_drop(&s->frontend_commands);
@@ -71,13 +71,13 @@ void fzt_state_drop(struct fzt_state *s) {
     fzt_text_drop(&s->prompt_mode);
     fzt_text_drop(&s->prompt_action);
     fzt_text_drop(&s->prompt_placeholder);
-    fzt_list_drop(&s->prompt_query);
+    FZT_LIST_DROP(&s->prompt_query);
     fzt_text_drop(&s->sync_icon);
     fzt_strings_drop(&s->panel.lines);
     fzt_strings_drop(&s->overruns);
-    fzt_list_drop(&s->edit_buffer);
+    FZT_LIST_DROP(&s->edit_buffer);
     fzt_text_drop(&s->edit_orig_name);
-    fzt_list_drop(&s->inspect_item_idxs);
+    FZT_LIST_DROP(&s->inspect_item_idxs);
     fzt_text_drop(&s->config_dir);
     *s = (struct fzt_state){0};
 }
@@ -249,7 +249,7 @@ void fzt_rest_cursor(struct fzt_state *s, const struct fzt_config *cfg) {
     struct fzt_rows rows = {0};
     fzt_tree_visible_items(s, &rows);
     bool has_rows = rows.len > 0;
-    fzt_list_drop(&rows);
+    FZT_LIST_DROP(&rows);
     bool picks = fzt_picks_folders(s, cfg);
     struct fzt_context *ctx = fzt_top(s);
     ctx->tree_cursor = -1;
@@ -341,7 +341,7 @@ static void build_visible_tree(const struct fzt_context *ctx, int64_t parent, st
         *FZT_PUSH(rows) = (struct fzt_row){.idx = idx};
         if (item->has_children && open) build_visible_tree(ctx, (int64_t)idx, rows);
     }
-    fzt_list_drop(&children);
+    FZT_LIST_DROP(&children);
 }
 
 void fzt_visible_rows(const struct fzt_context *ctx, bool scoped_view, struct fzt_rows *out) {
@@ -357,7 +357,7 @@ void fzt_visible_rows(const struct fzt_context *ctx, bool scoped_view, struct fz
             size_t i = children.items[k];
             if (i < ctx->all_items.len && !ctx->all_items.items[i].hidden) *FZT_PUSH(out) = (struct fzt_row){.idx = i};
         }
-        fzt_list_drop(&children);
+        FZT_LIST_DROP(&children);
         return;
     }
     int64_t start = -1;
@@ -406,7 +406,7 @@ void fzt_sync_tree_cursor_to_top_match(struct fzt_state *s) {
             break;
         }
     }
-    fzt_list_drop(&visible);
+    FZT_LIST_DROP(&visible);
 }
 
 static void reset_scoped_cursor(struct fzt_context *ctx) {
@@ -450,7 +450,7 @@ void fzt_push_scope(struct fzt_state *s, size_t idx, const struct fzt_config *cf
         fzt_row_item(ctx, visible.items[next])->parent_idx == (int64_t)idx) {
         ctx->tree_cursor = next;
     }
-    fzt_list_drop(&visible);
+    FZT_LIST_DROP(&visible);
 }
 
 void fzt_reveal_folder(struct fzt_state *s, size_t idx) {
@@ -465,7 +465,7 @@ void fzt_reveal_folder(struct fzt_state *s, size_t idx) {
             break;
         }
     }
-    fzt_list_drop(&visible);
+    FZT_LIST_DROP(&visible);
 }
 
 void fzt_pop_scope(struct fzt_state *s, const struct fzt_config *cfg, const struct fzt_ints *sc) {
@@ -475,7 +475,7 @@ void fzt_pop_scope(struct fzt_state *s, const struct fzt_config *cfg, const stru
     struct fzt_scope_level popped = ctx->scope.items[--ctx->scope.len];
     struct fzt_scope_level *prev = &ctx->scope.items[ctx->scope.len - 1];
     if (!popped.was_expanded && popped.parent_idx >= 0) fzt_flag_remove(&ctx->tree_expanded, (size_t)popped.parent_idx);
-    fzt_list_drop(&popped.query);
+    FZT_LIST_DROP(&popped.query);
     if (prev->parent_idx < 0) {
         fzt_root_items_of(&ctx->all_items, &ctx->items);
     } else {
@@ -569,9 +569,9 @@ void fzt_filter_items(struct fzt_state *s, const struct fzt_config *cfg, const s
             if (fzt_is_searchable(ctx, pool.items[i])) *FZT_PUSH(&searchable) = pool.items[i];
         }
         bool done = fzt_filter_by_tags(ctx, &searchable, fzt_str(&query));
-        fzt_list_drop(&searchable);
+        FZT_LIST_DROP(&searchable);
         if (done) {
-            fzt_list_drop(&pool);
+            FZT_LIST_DROP(&pool);
             fzt_text_drop(&query);
             return;
         }
@@ -598,6 +598,6 @@ void fzt_filter_items(struct fzt_state *s, const struct fzt_config *cfg, const s
     }
     fzt_strings_drop(&ancestors);
     fzt_stable_sort(ctx->filtered.items, ctx->filtered.len, sizeof *ctx->filtered.items, ranks_before, &ctx->all_items);
-    fzt_list_drop(&pool);
+    FZT_LIST_DROP(&pool);
     fzt_text_drop(&query);
 }

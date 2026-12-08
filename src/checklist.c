@@ -60,14 +60,14 @@ static bool step_to_next_match(struct fzt_state *s, size_t from) {
         for (size_t vi = 0; vi < visible.len; vi++) {
             if ((int64_t)visible.items[vi].idx == idx) {
                 fzt_top(s)->tree_cursor = (int64_t)vi;
-                fzt_list_drop(&visible);
-                fzt_list_drop(&rest);
+                FZT_LIST_DROP(&visible);
+                FZT_LIST_DROP(&rest);
                 return true;
             }
         }
     }
-    fzt_list_drop(&visible);
-    fzt_list_drop(&rest);
+    FZT_LIST_DROP(&visible);
+    FZT_LIST_DROP(&rest);
     return true;
 }
 
@@ -78,7 +78,7 @@ bool fzt_tick_key(struct fzt_state *s, enum fzt_key key) {
     struct fzt_context *ctx = fzt_top(s);
     int64_t cur = ctx->tree_cursor;
     if (cur < 0 || (size_t)cur >= visible.len || !fzt_is_check_row(ctx, fzt_row_item(ctx, visible.items[cur]))) {
-        fzt_list_drop(&visible);
+        FZT_LIST_DROP(&visible);
         return false;
     }
     size_t idx = visible.items[cur].idx;
@@ -87,7 +87,7 @@ bool fzt_tick_key(struct fzt_state *s, enum fzt_key key) {
         ctx = fzt_top(s);
         if ((size_t)(ctx->tree_cursor + 1) < visible.len) ctx->tree_cursor++;
     }
-    fzt_list_drop(&visible);
+    FZT_LIST_DROP(&visible);
     return true;
 }
 

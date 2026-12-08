@@ -722,7 +722,7 @@ void fzt_draw_tree(struct fzt_canvas *c, struct fzt_state *s, const struct fzt_c
         draw_border_sides(c, w, start_y, start_y + h - 1);
     }
     if (scrolls) draw_scroll_thumb(c, w - 1, y, tree_space, total, ctx->tree_offset);
-    fzt_list_drop(&visible);
+    FZT_LIST_DROP(&visible);
 }
 
 static bool is_private_use(uint32_t r) {

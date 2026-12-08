@@ -36,7 +36,7 @@ void fzt_session_init(struct fzt_session *v, struct fzt_items *items, struct fzt
 void fzt_session_drop(struct fzt_session *v) {
     fzt_state_drop(&v->state);
     fzt_config_drop(&v->cfg);
-    fzt_list_drop(&v->search_cols);
+    FZT_LIST_DROP(&v->search_cols);
     fzt_mem_screen_drop(&v->screen);
 }
 
@@ -100,7 +100,7 @@ void fzt_session_selected_url(const struct fzt_session *v, struct buf *out) {
         const struct fzt_item *it = fzt_row_item(ctx, visible.items[ctx->tree_cursor]);
         if (action_is_url(it)) fzt_set(out, fzt_str(&it->action_target));
     }
-    fzt_list_drop(&visible);
+    FZT_LIST_DROP(&visible);
 }
 
 void fzt_action_url(const struct fzt_result *res, struct buf *out) {
@@ -120,7 +120,7 @@ static void find_selected_item(const struct fzt_state *s, struct fzt_item *out) 
     } else if (ctx->filtered.len > 0) {
         fzt_item_copy(out, &ctx->all_items.items[ctx->filtered.items[0].idx]);
     }
-    fzt_list_drop(&visible);
+    FZT_LIST_DROP(&visible);
 }
 
 void fzt_process_action(struct fzt_state *s, str action_in, struct buf *out) {

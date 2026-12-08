@@ -198,5 +198,5 @@ void fzt_parse_ansi(struct fzt_styled *out, str s) {
         i++;
     }
     fzt_text_drop(&params);
-    fzt_list_drop(&runes);
+    FZT_LIST_DROP(&runes);
 }

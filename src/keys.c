@@ -482,7 +482,7 @@ void fzt_key_actions(const struct fzt_state *s, const struct fzt_config *cfg, st
     }
     fzt_text_drop(&verb);
     fzt_text_drop(&desc);
-    fzt_list_drop(&visible);
+    FZT_LIST_DROP(&visible);
     if (fzt_top_c(s)->nav_mode) {
         bool listed = false;
         for (size_t i = 0; i < rows->len; i++) {
@@ -578,7 +578,7 @@ static void key_popup_title(const struct fzt_state *s, struct buf *out) {
     } else if (ctx->scope.len > 1) {
         fzt_set(out, folder_name(ctx));
     }
-    fzt_list_drop(&visible);
+    FZT_LIST_DROP(&visible);
 }
 
 void fzt_open_key_popup(struct fzt_state *s, const struct fzt_config *cfg) {
@@ -616,7 +616,7 @@ str fzt_key_popup_for(const struct fzt_state *s) {
 void fzt_go_home(struct fzt_state *s, const struct fzt_config *cfg) {
     while (s->contexts.len > 1) fzt_pop_context(s);
     struct fzt_context *ctx = fzt_top(s);
-    for (size_t i = 0; i < ctx->scope.len; i++) fzt_list_drop(&ctx->scope.items[i].query);
+    for (size_t i = 0; i < ctx->scope.len; i++) FZT_LIST_DROP(&ctx->scope.items[i].query);
     ctx->scope.len = 0;
     FZT_PUSH(&ctx->scope)->parent_idx = -1;
     if (cfg->tiered) fzt_root_items_of(&ctx->all_items, &ctx->items);
@@ -676,7 +676,7 @@ static struct fzt_result finish_key_popup(struct fzt_state *s, const struct fzt_
     if (row->press.len > 0) *FZT_PUSH(&a.press) = row->press.items[0];
     fzt_pop_context(s);
     struct fzt_result out = run_key_action(s, &a, cfg, sc);
-    fzt_list_drop(&a.press);
+    FZT_LIST_DROP(&a.press);
     return out;
 }
 
@@ -699,11 +699,11 @@ struct fzt_result fzt_click_key_popup_row(struct fzt_state *s, int64_t vi, const
     struct fzt_rows visible = {0};
     fzt_tree_visible_items(s, &visible);
     if (vi < 0 || (size_t)vi >= visible.len) {
-        fzt_list_drop(&visible);
+        FZT_LIST_DROP(&visible);
         return fzt_none();
     }
     struct fzt_result res = fzt_select_row(fzt_top_c(s), visible.items[vi], cfg);
-    fzt_list_drop(&visible);
+    FZT_LIST_DROP(&visible);
     return finish_key_popup(s, cfg, search_cols(cfg), res);
 }
 
@@ -754,7 +754,7 @@ int64_t fzt_fit_rows(struct fzt_state *s, const struct fzt_config *cfg, int64_t 
     if (!fzt_key_popup_open(s) || s->contexts.len < 2) {
         fzt_tree_visible_items(s, &visible);
         int64_t need = fzt_first_item_row(fzt_top_c(s), cfg) + (int64_t)visible.len + bottom;
-        fzt_list_drop(&visible);
+        FZT_LIST_DROP(&visible);
         return need < h ? need : h;
     }
     // The rows of the fzt under the pop-up, as if the pop-up were closed.
@@ -766,7 +766,7 @@ int64_t fzt_fit_rows(struct fzt_state *s, const struct fzt_config *cfg, int64_t 
     int64_t need = first + (int64_t)visible.len + bottom;
     int64_t anchor = popup_anchor(under, first);
     s->contexts.len++;
-    fzt_list_drop(&visible);
+    FZT_LIST_DROP(&visible);
     int64_t with_popup = anchor + 1 + bh + bottom;
     if (with_popup > need) need = with_popup;
     return need < h ? need : h;
@@ -794,12 +794,12 @@ static struct fzt_result click_unified_row(struct fzt_state *s, int64_t row, con
     int64_t item_row = row - fzt_first_item_row(ctx, cfg);
     int64_t vi = ctx->tree_offset + item_row;
     if (item_row < 0 || vi < 0 || (size_t)vi >= visible.len) {
-        fzt_list_drop(&visible);
+        FZT_LIST_DROP(&visible);
         return fzt_none();
     }
     ctx->tree_cursor = vi;
     struct fzt_row tr = visible.items[vi];
-    fzt_list_drop(&visible);
+    FZT_LIST_DROP(&visible);
     const struct fzt_item *item = fzt_row_item(ctx, tr);
     if (item->has_children && s->scoped_view) {
         fzt_push_scope(s, tr.idx, cfg, search_cols(cfg));

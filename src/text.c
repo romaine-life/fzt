@@ -115,7 +115,7 @@ void fzt_strings_push(struct fzt_strings *list, str s) {
 
 void fzt_strings_drop(struct fzt_strings *list) {
     for (size_t i = 0; i < list->len; i++) fzt_text_drop(&list->items[i]);
-    fzt_list_drop(list);
+    FZT_LIST_DROP(list);
 }
 
 void fzt_strings_copy(struct fzt_strings *to, const struct fzt_strings *from) {

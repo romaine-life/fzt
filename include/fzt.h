@@ -4,15 +4,14 @@
 //
 // Every text fzt owns is a struct buf from the heap (alloc_heap); a zeroed one is empty and takes
 // the heap on its first write through fzt's text calls. A list is items, len and cap, grown by
-// FZT_PUSH and given back by fzt_list_drop (its items' own memory first, by their drop call).
+// FZT_PUSH and given back by FZT_LIST_DROP (its items' own memory first, by their drop call).
 #ifndef FZT_H
 #define FZT_H
 
 #include <base.h>
+#include <platform.h>
 
 #include <stdint.h>
-
-struct platform_queue;
 
 // --- Lists ----------------------------------------------------------------------------------------
 
@@ -47,7 +46,7 @@ struct fzt_runes {
                                            sizeof *(list)->items, alignof(typeof(*(list)->items))))
 void *fzt_list_grow_(void *items, size_t *len, size_t *cap, size_t size, size_t align);
 // Gives back a list's array (not what its items hold) and leaves it empty.
-#define fzt_list_drop(list)                                                                                        \
+#define FZT_LIST_DROP(list)                                                                                        \
     do {                                                                                                           \
         if ((list)->items != nullptr) ALLOC_DROP(alloc_heap(), (list)->items, (list)->cap);                        \
         (list)->items = nullptr;                                                                                   \

@@ -171,7 +171,7 @@ static void nav_backspace(struct fzt_state *s, const struct fzt_config *cfg, con
             ctx->cursor = (int64_t)ctx->query.len;
         }
     }
-    fzt_list_drop(&visible);
+    FZT_LIST_DROP(&visible);
     ctx->nav_mode = false;
     bool has_query = ctx->query.len > 0;
     if (has_query) {
@@ -219,7 +219,7 @@ struct fzt_result fzt_unified_key(struct fzt_state *s, enum fzt_key key, uint32_
         } else if (ctx->filtered.len > 0) {
             res = fzt_select_idx(ctx, ctx->filtered.items[0].idx, cfg);
         }
-        fzt_list_drop(&visible);
+        FZT_LIST_DROP(&visible);
         return res;
     }
 
@@ -237,19 +237,19 @@ struct fzt_result fzt_unified_key(struct fzt_state *s, enum fzt_key key, uint32_
     if (ch == '`') {
         ctx->nav_mode = true;
         if (ctx->tree_cursor < 0 && visible.len > 0) ctx->tree_cursor = 0;
-        fzt_list_drop(&visible);
+        FZT_LIST_DROP(&visible);
         fzt_set_title(s, STR(""), 4);
         return fzt_none();
     }
     if (ch == ' ' && cursor_on(ctx, &visible)) {
         struct fzt_row row = visible.items[ctx->tree_cursor];
         if (fzt_row_item(ctx, row)->has_children) {
-            fzt_list_drop(&visible);
+            FZT_LIST_DROP(&visible);
             fzt_push_scope(s, row.idx, cfg, sc);
             return fzt_none();
         }
     }
-    fzt_list_drop(&visible);
+    FZT_LIST_DROP(&visible);
     if (ctx->nav_mode) {
         enum fzt_key nav;
         str arrow;
@@ -490,7 +490,7 @@ struct fzt_result fzt_handle_tree_key(struct fzt_state *s, enum fzt_key key, uin
     case fzt_key_other:
         break;
     }
-    fzt_list_drop(&visible);
+    FZT_LIST_DROP(&visible);
     return res;
 }
 
@@ -506,7 +506,7 @@ static struct fzt_result search_escape(struct fzt_state *s, const struct fzt_con
             ctx->tree_cursor = 0;
             sync_query_to_cursor(ctx, &visible);
         }
-        fzt_list_drop(&visible);
+        FZT_LIST_DROP(&visible);
         fzt_set_title(s, STR(""), 4);
         return fzt_none();
     }
@@ -542,10 +542,10 @@ static struct fzt_result search_enter(struct fzt_state *s, const struct fzt_conf
     const struct fzt_context *ctx = fzt_top(s);
     if (cursor_on(ctx, &visible)) {
         struct fzt_row row = visible.items[ctx->tree_cursor];
-        fzt_list_drop(&visible);
+        FZT_LIST_DROP(&visible);
         return enter_row(s, row, cfg, sc);
     }
-    fzt_list_drop(&visible);
+    FZT_LIST_DROP(&visible);
     if (s->scoped_view && ctx->query.len == 0) {
         int64_t scope = fzt_scope_parent(ctx);
         if (cfg->folders_only && scope >= 0) return fzt_select_idx(ctx, (size_t)scope, cfg);
@@ -615,7 +615,7 @@ static void search_right(struct fzt_state *s, const struct fzt_config *cfg, cons
             }
         }
     }
-    fzt_list_drop(&visible);
+    FZT_LIST_DROP(&visible);
 }
 
 static struct fzt_result search_rune(struct fzt_state *s, uint32_t ch, const struct fzt_config *cfg,
@@ -638,7 +638,7 @@ static struct fzt_result search_rune(struct fzt_state *s, uint32_t ch, const str
             ctx->tree_cursor = 0;
             sync_query_to_cursor(ctx, &visible);
         }
-        fzt_list_drop(&visible);
+        FZT_LIST_DROP(&visible);
         fzt_set_title(s, STR(""), 4);
         return fzt_none();
     }
@@ -647,7 +647,7 @@ static struct fzt_result search_rune(struct fzt_state *s, uint32_t ch, const str
         if (cursor_on(ctx, &visible)) {
             struct fzt_row row = visible.items[ctx->tree_cursor];
             if (fzt_row_item(ctx, row)->has_children) {
-                fzt_list_drop(&visible);
+                FZT_LIST_DROP(&visible);
                 fzt_push_scope(s, row.idx, cfg, sc);
                 return fzt_none();
             }
@@ -656,13 +656,13 @@ static struct fzt_result search_rune(struct fzt_state *s, uint32_t ch, const str
             ctx->all_items.items[ctx->filtered.items[0].idx].has_children) {
             int64_t idx = fzt_find_in_all(ctx, &ctx->filtered.items[0]);
             if (idx >= 0) {
-                fzt_list_drop(&visible);
+                FZT_LIST_DROP(&visible);
                 fzt_push_scope(s, (size_t)idx, cfg, sc);
                 return fzt_none();
             }
         }
     }
-    fzt_list_drop(&visible);
+    FZT_LIST_DROP(&visible);
     *FZT_PUSH(&ctx->query) = ch;
     ctx->cursor = (int64_t)ctx->query.len;
     refilter(s, cfg, sc);
@@ -684,7 +684,7 @@ struct fzt_result fzt_handle_search_key(struct fzt_state *s, enum fzt_key key, u
             walk(ctx, (int64_t)visible.len, key == fzt_key_up);
             sync_query_to_cursor(ctx, &visible);
         }
-        fzt_list_drop(&visible);
+        FZT_LIST_DROP(&visible);
         return fzt_none();
     }
     case fzt_key_tab:
@@ -719,7 +719,7 @@ struct fzt_result fzt_handle_search_key(struct fzt_state *s, enum fzt_key key, u
         } else if (did == 2 && nav) {
             ctx->nav_mode = false;
         }
-        fzt_list_drop(&visible);
+        FZT_LIST_DROP(&visible);
         return fzt_none();
     }
     case fzt_key_right:

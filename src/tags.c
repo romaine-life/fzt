@@ -115,7 +115,7 @@ bool fzt_filter_by_tags(struct fzt_context *ctx, const struct fzt_indexes *pool,
         }
     }
     fzt_strings_drop(&taken);
-    fzt_list_drop(&matching);
+    FZT_LIST_DROP(&matching);
     fzt_strings_drop(&terms);
     return true;
 }

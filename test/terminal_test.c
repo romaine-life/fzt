@@ -241,7 +241,7 @@ static bool scans_to(const char *notation, const struct fzt_terminal_input *want
         }
         fprintf(stderr, "\n");
     }
-    fzt_list_drop(&got);
+    FZT_LIST_DROP(&got);
     fzt_text_drop(&b);
     return ok;
 }
@@ -280,7 +280,7 @@ static void escape_alone_waits_and_alt_keys(void) {
     CHECK(got.len == 0);
     CHECK(!fzt_terminal_scan(fzt_str(&b), true, &got));
     CHECK(got.len == 1 && got.items[0].kind == fzt_terminal_input_key && got.items[0].key.key == fzt_key_escape);
-    fzt_list_drop(&got);
+    FZT_LIST_DROP(&got);
     fzt_text_drop(&b);
     // Alt and a key reaches the engine as the key, as tcell handed it over.
     const struct fzt_terminal_input want[] = {KEY(fzt_key_rune, 'x', false)};

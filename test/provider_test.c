@@ -240,7 +240,7 @@ static void picker_open(struct picker *p) {
 static void picker_drop(struct picker *p) {
     fzt_state_drop(&p->s);
     fzt_config_drop(&p->cfg);
-    fzt_list_drop(&p->sc);
+    FZT_LIST_DROP(&p->sc);
     fzt_dir_provider_drop(&p->dp);
 }
 
@@ -384,7 +384,7 @@ static void windows_menu_open(struct windows_menu *m, const struct windows_provi
 static void windows_menu_drop(struct windows_menu *m) {
     fzt_state_drop(&m->s);
     fzt_config_drop(&m->cfg);
-    fzt_list_drop(&m->sc);
+    FZT_LIST_DROP(&m->sc);
 }
 
 // The windows folder's rows, read by going in and back out.
@@ -397,7 +397,7 @@ static void enter_windows(struct windows_menu *m, struct fzt_strings *names) {
         const struct fzt_item *it = fzt_row_item(fzt_top_c(&m->s), visible.items[i]);
         if (it->depth == 1) fzt_strings_push(names, fzt_str(&it->fields.items[0]));
     }
-    fzt_list_drop(&visible);
+    FZT_LIST_DROP(&visible);
     fzt_pop_scope(&m->s, &m->cfg, &m->sc);
 }
 

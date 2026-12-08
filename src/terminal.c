@@ -562,7 +562,7 @@ static void renew_state(struct fzt_state *s, struct fzt_ints *sc, struct fzt_ite
     s->panel = (struct fzt_panel){0};
     s->overruns = (struct fzt_strings){0};
     fzt_state_drop(s);
-    fzt_list_drop(sc);
+    FZT_LIST_DROP(sc);
     new_loop_state(s, sc, items, cfg, engine_version);
     fzt_strings_drop(&s->panel.lines);
     fzt_strings_drop(&s->overruns);
@@ -653,7 +653,7 @@ static void threads_join_one(struct threads *t, uint64_t id) {
 
 static void threads_join(struct threads *t) {
     for (size_t i = 0; i < t->len; i++) platform_thread_join(t->items[i].thread);
-    fzt_list_drop(t);
+    FZT_LIST_DROP(t);
 }
 
 // Go: initSyncCheck. With a config folder and an app that can check, the next check's time comes
@@ -840,7 +840,7 @@ struct events {
 
 static void events_drop(struct events *q) {
     for (size_t i = q->next; i < q->len; i++) tui_event_drop(&q->items[i]);
-    fzt_list_drop(q);
+    FZT_LIST_DROP(q);
     q->next = 0;
 }
 
@@ -1109,7 +1109,7 @@ static bool on_term_event(struct loop *l, struct tui_event *e, int64_t h, struct
     event_inputs(e, &inputs);
     bool done = false;
     for (size_t i = 0; i < inputs.len && !done; i++) done = on_input(l, &inputs.items[i], h);
-    fzt_list_drop(&inputs);
+    FZT_LIST_DROP(&inputs);
     return done;
 }
 
@@ -1284,7 +1284,7 @@ STATUS static enum status session_loop(struct screen_io *io, struct platform_que
     hook_set(&l.abort, &none);
     hook_set(&l.input, &none);
     fzt_state_drop(&l.s);
-    fzt_list_drop(&l.sc);
+    FZT_LIST_DROP(&l.sc);
     fzt_config_drop(&l.cfg);
     return st;
 }

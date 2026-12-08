@@ -28,7 +28,7 @@ static void menu_open(struct menu *m) {
 static void menu_drop(struct menu *m) {
     fzt_state_drop(&m->s);
     fzt_config_drop(&m->cfg);
-    fzt_list_drop(&m->cols);
+    FZT_LIST_DROP(&m->cols);
 }
 
 static void row(struct fzt_items *list, const char *name, const char *desc) {
@@ -78,7 +78,7 @@ static void cursor_path(const struct menu *m, struct buf *out) {
     if (ctx->tree_cursor >= 0 && (size_t)ctx->tree_cursor < visible.len) {
         fzt_item_full_path(ctx, (int64_t)visible.items[ctx->tree_cursor].idx, out);
     }
-    fzt_list_drop(&visible);
+    FZT_LIST_DROP(&visible);
 }
 
 // The path is want, with either separator.

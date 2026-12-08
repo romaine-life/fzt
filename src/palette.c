@@ -95,7 +95,7 @@ static void strip_client_palette(struct fzt_state *s) {
             it->children.len = to;
         }
         ALLOC_DROP(alloc_heap(), old_to_new, n);
-        fzt_list_drop(all);
+        FZT_LIST_DROP(all);
         *all = kept;
         fzt_root_items_of(all, &ctx->items);
     }

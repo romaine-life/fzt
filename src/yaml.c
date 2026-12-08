@@ -57,12 +57,12 @@ struct doc {
 static void doc_drop(struct doc *d) {
     for (size_t i = 0; i < d->nodes.len; i++) {
         fzt_text_drop(&d->nodes.items[i].text);
-        fzt_list_drop(&d->nodes.items[i].kids);
+        FZT_LIST_DROP(&d->nodes.items[i].kids);
     }
-    fzt_list_drop(&d->nodes);
+    FZT_LIST_DROP(&d->nodes);
     for (size_t i = 0; i < d->anchors.len; i++) fzt_text_drop(&d->anchors.items[i].name);
-    fzt_list_drop(&d->anchors);
-    fzt_list_drop(&d->open);
+    FZT_LIST_DROP(&d->anchors);
+    FZT_LIST_DROP(&d->open);
     fzt_strings_drop(&d->open_anchors);
 }
 
@@ -409,7 +409,7 @@ struct entries {
 
 static void entries_drop(struct entries *list) {
     for (size_t i = 0; i < list->len; i++) entry_drop(&list->items[i]);
-    fzt_list_drop(list);
+    FZT_LIST_DROP(list);
 }
 
 static const char *kind_name(const struct node *n) {

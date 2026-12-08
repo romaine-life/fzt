@@ -54,8 +54,8 @@ static void dir_load_children(void *self, str parent_path, struct fzt_items *out
     fzt_stable_sort(files.items, files.len, sizeof *files.items, name_before, nullptr);
     for (size_t i = 0; i < dirs.len; i++) *fzt_items_push(out) = dirs.items[i];
     for (size_t i = 0; i < files.len; i++) *fzt_items_push(out) = files.items[i];
-    fzt_list_drop(&dirs);
-    fzt_list_drop(&files);
+    FZT_LIST_DROP(&dirs);
+    FZT_LIST_DROP(&files);
 }
 
 void fzt_dir_provider_init(struct fzt_dir_provider *p) {
@@ -118,7 +118,7 @@ void fzt_splice_children(struct fzt_context *ctx, size_t parent, struct fzt_item
         *FZT_PUSH(&ctx->all_items.items[parent].children) = base + i;
     }
     for (size_t i = 0; i < rows->len; i++) *fzt_items_push(&ctx->all_items) = rows->items[i];
-    fzt_list_drop(rows);
+    FZT_LIST_DROP(rows);
 }
 
 // Takes a row and everything under it out of the tree.
@@ -132,7 +132,7 @@ static void drop_children(struct fzt_context *ctx, size_t idx) {
     struct fzt_indexes children = ctx->all_items.items[idx].children;
     ctx->all_items.items[idx].children = (struct fzt_indexes){0};
     for (size_t k = 0; k < children.len; k++) drop_tree(ctx, children.items[k]);
-    fzt_list_drop(&children);
+    FZT_LIST_DROP(&children);
 }
 
 // The row at path that holds rows (Go: folderAt).
@@ -187,14 +187,14 @@ bool fzt_fill_folder(struct fzt_state *s, str path, struct fzt_items *rows, cons
         if (tc >= 0 && (size_t)tc < visible.len) {
             size_t c = visible.items[tc].idx;
             if (c != idx && is_under(&ctx->all_items, (int64_t)c, idx)) {
-                fzt_list_drop(&visible);
+                FZT_LIST_DROP(&visible);
                 fzt_items_drop(rows);
                 return false;
             }
             cursor = c;
             has_cursor = true;
         }
-        fzt_list_drop(&visible);
+        FZT_LIST_DROP(&visible);
     }
     drop_children(ctx, idx);
     fzt_splice_children(ctx, idx, rows);
@@ -213,7 +213,7 @@ bool fzt_fill_folder(struct fzt_state *s, str path, struct fzt_items *rows, cons
             break;
         }
     }
-    fzt_list_drop(&visible);
+    FZT_LIST_DROP(&visible);
     return true;
 }
 
@@ -306,7 +306,7 @@ bool fzt_enter_folder(struct fzt_state *s, const struct fzt_strings *path, const
         const struct fzt_items *all = &fzt_top(s)->all_items;
         int64_t child = find_child(all, parent, fzt_str(&path->items[i]));
         if (child < 0 || !all->items[child].has_children) {
-            fzt_list_drop(&idxs);
+            FZT_LIST_DROP(&idxs);
             return false;
         }
         *FZT_PUSH(&idxs) = (size_t)child;
@@ -314,7 +314,7 @@ bool fzt_enter_folder(struct fzt_state *s, const struct fzt_strings *path, const
     }
     for (size_t i = 0; i < idxs.len; i++) fzt_push_scope(s, idxs.items[i], cfg, sc);
     bool entered = idxs.len > 0;
-    fzt_list_drop(&idxs);
+    FZT_LIST_DROP(&idxs);
     return entered;
 }
 

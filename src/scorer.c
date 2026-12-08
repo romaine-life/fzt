@@ -9,12 +9,12 @@ int fzt_score_compare(struct fzt_score a, struct fzt_score b) {
 }
 
 void fzt_index_lists_drop(struct fzt_index_lists *l) {
-    for (size_t i = 0; i < l->len; i++) fzt_list_drop(&l->items[i]);
-    fzt_list_drop(l);
+    for (size_t i = 0; i < l->len; i++) FZT_LIST_DROP(&l->items[i]);
+    FZT_LIST_DROP(l);
 }
 
 void fzt_fuzzy_drop(struct fzt_fuzzy *f) {
-    fzt_list_drop(&f->indices);
+    FZT_LIST_DROP(&f->indices);
 }
 
 static bool is_hyphen_or_space(uint32_t r) {
@@ -54,9 +54,9 @@ struct fzt_fuzzy fzt_fuzzy_match(str text, str query) {
     if (qi < q.len) {
         res.found = false;
         res.score = 0;
-        fzt_list_drop(&res.indices);
+        FZT_LIST_DROP(&res.indices);
     }
-    fzt_list_drop(&q);
+    FZT_LIST_DROP(&q);
     return res;
 }
 

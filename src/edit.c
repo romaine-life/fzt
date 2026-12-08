@@ -437,11 +437,11 @@ static void inspect(struct fzt_state *s, int64_t row_idx, const struct fzt_item 
     struct fzt_indexes children = {0};
     for (size_t i = 0; i < idxs.len; i++) *FZT_PUSH(&children) = idxs.items[i];
     for (size_t i = 0; i < target->children.len; i++) *FZT_PUSH(&children) = target->children.items[i];
-    fzt_list_drop(&target->children);
+    FZT_LIST_DROP(&target->children);
     target->children = children;
     target->has_children = true;
     fzt_flag_set(&ctx->tree_expanded, (size_t)row_idx, true);
-    fzt_list_drop(&s->inspect_item_idxs);
+    FZT_LIST_DROP(&s->inspect_item_idxs);
     s->inspect_item_idxs = idxs;
     s->edit_mode.len = 0;
     struct buf title = fzt_text(STR("inspecting: "));
@@ -457,11 +457,11 @@ void fzt_handle_shift_enter(struct fzt_state *s) {
     fzt_tree_visible_items(s, &visible);
     int64_t cursor = fzt_top(s)->tree_cursor;
     if (cursor < 0 || (size_t)cursor >= visible.len) {
-        fzt_list_drop(&visible);
+        FZT_LIST_DROP(&visible);
         return;
     }
     int64_t row_idx = (int64_t)visible.items[cursor].idx;
-    fzt_list_drop(&visible);
+    FZT_LIST_DROP(&visible);
     // A copy: the rows below may move as rows are added.
     struct fzt_item item = {0};
     fzt_item_copy(&item, &fzt_top(s)->all_items.items[row_idx]);
@@ -523,6 +523,6 @@ void fzt_cleanup_inspect(struct fzt_state *s) {
     for (size_t k = 0; k < props.len; k++) {
         if (props.items[k] < ctx->all_items.len) ctx->all_items.items[props.items[k]].hidden = true;
     }
-    fzt_list_drop(&props);
+    FZT_LIST_DROP(&props);
     s->has_inspect_target = false;
 }

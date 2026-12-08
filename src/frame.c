@@ -49,7 +49,7 @@ void fzt_layout(struct fzt_state *s, const struct fzt_config *cfg, int64_t h) {
         fzt_tree_visible_items(s, &visible);
         fzt_scroll(fzt_top(s), visible.len, tree_space(cfg->border, cfg->show_panel, cfg->hide_prompt_bar, h));
     }
-    fzt_list_drop(&visible);
+    FZT_LIST_DROP(&visible);
 }
 
 bool fzt_name_ghost(const struct fzt_context *ctx, str query, struct buf *out) {
@@ -106,7 +106,7 @@ void fzt_visible_rows_data(const struct fzt_state *s, struct fzt_visible_rows *o
         r->checkbox = check;
         r->ticked = item->ticked && check;
     }
-    fzt_list_drop(&visible);
+    FZT_LIST_DROP(&visible);
 }
 
 void fzt_visible_rows_drop(struct fzt_visible_rows *rows) {
@@ -118,7 +118,7 @@ void fzt_visible_rows_drop(struct fzt_visible_rows *rows) {
         fzt_strings_drop(&r->matched_tags);
         fzt_strings_drop(&r->keys);
     }
-    fzt_list_drop(rows);
+    FZT_LIST_DROP(rows);
 }
 
 static void copy_tag_terms(struct fzt_tag_terms *to, const struct fzt_tag_terms *from) {
@@ -176,7 +176,7 @@ void fzt_prompt_state_drop(struct fzt_prompt_state *p) {
     fzt_text_drop(&p->ghost);
     fzt_text_drop(&p->hint);
     fzt_tag_terms_clear(&p->tag_terms);
-    fzt_list_drop(&p->tag_terms);
+    FZT_LIST_DROP(&p->tag_terms);
     fzt_text_drop(&p->key_popup_for);
 }
 
@@ -190,7 +190,7 @@ void fzt_ui_state(const struct fzt_state *s, const struct fzt_config *cfg, struc
     struct fzt_rows visible = {0};
     fzt_tree_visible_items(s, &visible);
     out->total_visible = (int64_t)visible.len;
-    fzt_list_drop(&visible);
+    FZT_LIST_DROP(&visible);
 }
 
 void fzt_ui_state_drop(struct fzt_ui_state *u) {

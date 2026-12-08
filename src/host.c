@@ -17,7 +17,7 @@ void fzt_host_options_drop(struct fzt_host_options *o) {
         fzt_text_drop(&o->commands.items[i].description);
         fzt_text_drop(&o->commands.items[i].action);
     }
-    fzt_list_drop(&o->commands);
+    FZT_LIST_DROP(&o->commands);
     fzt_text_drop(&o->title_pos);
     fzt_text_drop(&o->label);
     fzt_strings_drop(&o->header);
@@ -59,7 +59,7 @@ void fzt_host_open_items(struct fzt_host *h, struct fzt_items *items, const stru
         fzt_strings_copy(&hdr->fields, &opts->header);
         hdr->depth = -1;
         for (size_t i = 0; i < items->len; i++) *fzt_items_push(&with_header) = items->items[i];
-        fzt_list_drop(items);
+        FZT_LIST_DROP(items);
         *items = with_header;
         cfg.header_lines = 1;
     }
