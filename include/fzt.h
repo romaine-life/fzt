@@ -1121,4 +1121,124 @@ void fzt_action_url(const struct fzt_result *res, struct buf *out);
 // other action comes back as it was. The answer is set in out.
 void fzt_process_action(struct fzt_state *s, str action, struct buf *out);
 
+// --- The host session -----------------------------------------------------------------------------
+//
+// A menu session for an app that draws the menu itself: the app sends key presses and gets back
+// what to draw as data, and what was picked.
+
+// An app command in the `:` palette: picking it answers a `command` pick with its action.
+struct fzt_host_command {
+    struct buf name;
+    struct buf description;
+    struct buf action;
+};
+
+// A session's options.
+struct fzt_host_options {
+    struct buf title;
+    uint16_t width;
+    uint16_t height;
+    // The app's name in the `:` palette, and its version, shown beside its name by the palette's
+    // version row.
+    struct buf frontend;
+    struct buf version;
+    // The app's own commands, listed first in the `:` palette.
+    struct fzt_host_commands {
+        struct fzt_host_command *items;
+        size_t len;
+        size_t cap;
+    } commands;
+    // Drawn in a border, with the title on it.
+    bool border;
+    // Where the title sits on the border: "left" (the default), "center" or "right".
+    struct buf title_pos;
+    // Shown on the border's top left.
+    struct buf label;
+    // Column headers over the rows: the name column's, then the description's.
+    struct fzt_strings header;
+    // No `:` palette.
+    bool hide_palette;
+    // No search box: the app draws the query in its own.
+    bool hide_prompt_bar;
+    // Drawn only as tall as the view needs.
+    bool fit_height;
+    // One folder at a time, as a file picker shows them.
+    bool scoped_view;
+    // Enter picks a folder rather than entering it.
+    bool folders_only;
+    // The path a menu with a provider opens at.
+    struct buf focused_dir;
+};
+
+void fzt_host_options_drop(struct fzt_host_options *o);
+
+// One key press: a named key ("enter", "esc", "up", "down", "left", "right", "tab", "backtab",
+// "backspace", "delete", "home", "end", "pgup", "pgdn"), or "char" with the typed character.
+struct fzt_key_event {
+    struct buf key;
+    struct buf ch;
+    bool shift;
+};
+
+// Switches the text box to free text for the entry just picked; Enter then answers a `prompt`
+// pick with action and the text.
+struct fzt_host_prompt {
+    struct buf mode;
+    struct buf action;
+    struct buf icon;
+    struct buf placeholder;
+};
+
+// What was picked: `select` (an entry, action its action), `prompt` (action the prompt's, text
+// what was typed), `command` (an app command from the `:` palette) or `cancel`.
+struct fzt_pick {
+    struct buf kind;
+    struct buf action;
+    struct buf text;
+    struct buf name;
+};
+
+void fzt_pick_drop(struct fzt_pick *p);
+
+// What to draw, and the pick once there is one.
+struct fzt_host_frame {
+    struct fzt_visible_rows rows;
+    struct fzt_prompt_state prompt;
+    struct fzt_ui_state ui;
+    bool has_result;
+    struct fzt_pick result;
+};
+
+void fzt_host_frame_drop(struct fzt_host_frame *f);
+// The frame as the JSON fzt.dll answered with, appended to out.
+void fzt_host_frame_json(const struct fzt_host_frame *f, struct buf *out);
+
+// One open menu.
+struct fzt_host {
+    struct fzt_session view;
+};
+
+// Opens a menu in fzt's YAML tree format, naming engine_version as fzt's version (the caller's
+// build stamp), and the frame to draw first in f. A menu it can't read is an error.
+STATUS enum status fzt_host_open(struct fzt_host *h, str menu, const struct fzt_host_options *opts,
+                                 str engine_version, struct fzt_host_frame *f, struct error *err);
+// Opens a session over items (taken), with provider (may be null) loading folders as they are
+// entered (Go: the host's openItems).
+void fzt_host_open_items(struct fzt_host *h, struct fzt_items *items, const struct fzt_host_options *opts,
+                         const struct fzt_provider *provider, str engine_version);
+void fzt_host_drop(struct fzt_host *h);
+// What to draw now. Every call that answers a frame replaces what f held.
+void fzt_host_frame(struct fzt_host *h, struct fzt_host_frame *f);
+// Lays the menu out again for a new size.
+void fzt_host_resize(struct fzt_host *h, uint16_t width, uint16_t height, struct fzt_host_frame *f);
+// Handles a key press; a key it doesn't know is an error.
+STATUS enum status fzt_host_key(struct fzt_host *h, const struct fzt_key_event *ev, struct fzt_host_frame *f,
+                                struct error *err);
+// Handles a click on row row of the drawn frame.
+void fzt_host_click(struct fzt_host *h, int64_t row, struct fzt_host_frame *f);
+// Switches the text box to free text, for the entry just picked.
+void fzt_host_prompt(struct fzt_host *h, const struct fzt_host_prompt *p, struct fzt_host_frame *f);
+// Draws the menu as a terminal shows it, with the title's flash left out.
+void fzt_host_screen(struct fzt_host *h, struct fzt_session_frame *f);
+
 #endif
