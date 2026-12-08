@@ -50,7 +50,7 @@ static bool palette_rgb(fzt_color c, struct fzt_rgb *rgb) {
 }
 
 // The xterm 256-colour palette's RGB for entry n (tcell's colour table).
-static struct fzt_rgb xterm_rgb(uint8_t n) {
+struct fzt_rgb fzt_xterm_rgb(uint8_t n) {
     static const struct fzt_rgb sixteen[16] = {
         {0x00, 0x00, 0x00}, {0x80, 0x00, 0x00}, {0x00, 0x80, 0x00}, {0x80, 0x80, 0x00},
         {0x00, 0x00, 0x80}, {0x80, 0x00, 0x80}, {0x00, 0x80, 0x80}, {0xc0, 0xc0, 0xc0},
@@ -76,5 +76,5 @@ struct fzt_rgb fzt_color_to_rgb(fzt_color c) {
     if (fzt_color_is_rgb(c)) return (struct fzt_rgb){(uint8_t)(c >> 16U), (uint8_t)(c >> 8U), (uint8_t)c};
     uint8_t index = 0;
     (void)fzt_color_index(c, &index);
-    return xterm_rgb(index);
+    return fzt_xterm_rgb(index);
 }

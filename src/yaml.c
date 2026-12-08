@@ -336,7 +336,7 @@ static struct resolved resolve(str text) {
 }
 
 // Go's strconv.FormatFloat(f, 'g', -1, 64) as yaml.v3 writes it.
-static void format_float(struct buf *out, double f) {
+void fzt_format_float(struct buf *out, double f) {
     if (isnan(f)) {
         fzt_add(out, STR(".nan"));
         return;
@@ -469,7 +469,7 @@ static enum status string_field(const struct node *n, bool generic, struct buf *
         if (!generic) {
             fzt_set(out, text);
         } else {
-            format_float(out, r.f);
+            fzt_format_float(out, r.f);
         }
         return status_ok;
     case resolved_str:

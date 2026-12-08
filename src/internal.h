@@ -10,6 +10,11 @@
 void fzt_stable_sort(void *items, size_t n, size_t size, bool (*less)(const void *a, const void *b, void *ctx),
                      void *ctx);
 
+// xterm's 256 colours as tcell has them.
+struct fzt_rgb fzt_xterm_rgb(uint8_t n);
+// Go's strconv.FormatFloat(f, 'g', -1, 64), as yaml.v3 writes a float (appended).
+void fzt_format_float(struct buf *out, double f);
+
 // The `/` pop-up's half of key handling (keys.c).
 bool fzt_opens_key_popup(const struct fzt_state *s, enum fzt_key key, uint32_t ch);
 struct fzt_result fzt_handle_key_popup(struct fzt_state *s, enum fzt_key key, uint32_t ch, bool shift,
