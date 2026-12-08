@@ -6,3 +6,5 @@ ix/logline
 ix/platform
 ix/tui
 ix/uniseg
+# Outside code, by its name on the world's list (ix/ix release/outside.pin).
+libyaml

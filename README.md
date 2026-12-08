@@ -57,7 +57,7 @@ Where the C differs from the Rust:
 
 - **The version** is handed in by the caller, from its build's stamp, not read from git while
   building. `tests/version.rs` went with it.
-- **libyaml reads the menu** (vendored, `outside.pin`), so a bad menu's error wording is libyaml's,
+- **libyaml reads the menu** (vendored, pinned on the world's list), so a bad menu's error wording is libyaml's,
   not yaml-rust2's. The tests check that a bad menu fails, and the host's `loading menu: ` prefix,
   not libyaml's words.
 - **Case mapping** uses the house's simple case tables, not Go's full ones.
@@ -95,8 +95,8 @@ Where the C differs from the Rust:
   ix/platform has; `vt.rs`'s, from what a terminal sends to what the engine gets, through ix/tui's
   parser, with kitty's protocol for the three `the_three_keyboard_protocols_carry_shift` read; and
   a served menu driven end to end).
-- `outside.pin`: libyaml 0.2.5, pinned by URL and SHA-256 (kb c-world-outside-code), until the
-  world's list of outside libraries takes it (ORD-154).
+- `uses`: the components fzt builds with, and libyaml, which the world's list of outside code
+  (ix/ix `release/outside.pin`, kb c-world-outside-code) pins.
 - `prefix`: the prefix every non-static name carries, `fzt_` (and `FZT_` for macros).
 - `uses`: the components it uses: ix/base, ix/decl, ix/platform, ix/tui and ix/uniseg.
 

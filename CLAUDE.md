@@ -49,7 +49,7 @@ Folders loaded as they are entered are `struct fzt_provider` (`src/provider.c`):
 (`struct fzt_dir_provider`), the drive roots, `fzt_item_full_path`, `fzt_expand_to_path` and
 `fzt_enter_folder`. An app hands in what the Go fzt-frontend did through `struct fzt_frontend`: its
 own palette commands and the menu check. Cells are measured by ix/uniseg; libyaml reads a menu
-(vendored, `outside.pin`). The palette's `version` row names the version the caller hands in, from
+(vendored, pinned on the world's list in ix/ix `release/outside.pin`, named in `uses`). The palette's `version` row names the version the caller hands in, from
 its own build's stamp.
 
 Where the C differs from the Rust is listed in the README and on ORD-180.
@@ -143,7 +143,7 @@ All in `core/input.go`:
 
 - ix/base, ix/decl (the host's JSON), ix/platform (files, threads, the terminal), ix/tui (escape
   codes and the parser of what a terminal sends) and ix/uniseg (cells), as `uses` lists them.
-- libyaml 0.2.5, vendored by `outside.pin`.
+- libyaml 0.2.5, pinned on the world's list (ix/ix `release/outside.pin`) and named in `uses`.
 
 ## Change Log
 
