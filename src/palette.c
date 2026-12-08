@@ -51,10 +51,10 @@ static str registry_at(const struct fzt_state *s, size_t i) {
     return i < s->version_registry.len ? fzt_str(&s->version_registry.items[i]) : STR("");
 }
 
-static void collect(const struct fzt_items *all, size_t idx, bool *out) {
+static void collect_subtree(const struct fzt_items *all, size_t idx, bool *out) {
     out[idx] = true;
     const struct fzt_indexes *children = &all->items[idx].children;
-    for (size_t k = 0; k < children->len; k++) collect(all, children->items[k], out);
+    for (size_t k = 0; k < children->len; k++) collect_subtree(all, children->items[k], out);
 }
 
 // Drops a top-level hidden `:` folder a menu carried in, renumbering the rest.
@@ -68,7 +68,7 @@ static void strip_client_palette(struct fzt_state *s) {
     for (size_t i = 0; i < n; i++) {
         const struct fzt_item *it = &all->items[i];
         if (it->depth == 0 && it->hidden && it->fields.len > 0 && str_eq(fzt_item_name(it), STR(":"))) {
-            collect(all, i, removed);
+            collect_subtree(all, i, removed);
             any = true;
         }
     }
