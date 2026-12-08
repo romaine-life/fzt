@@ -41,6 +41,7 @@ the version the caller hands in (Ammon's `--stamp`). fzt doesn't read it from gi
 
 | Part | What it gives |
 | --- | --- |
+| `fzt_terminal_*`, `struct fzt_live`, `fzt_served_*` | the menu full screen on this process's terminal or a served one, one pick or a loop the app changes from any thread |
 | `fzt_host_*` | a menu opened from YAML, with keys, clicks, resizes and prompts in, and frames and picks out. `fzt_host_frame_json` writes a frame in the JSON shapes fzt.dll answered with |
 | `fzt_session_*` | the headless session: the menu drawn into an in-memory screen, answered as ANSI text and cells |
 | `fzt_mem_screen_*`, `struct fzt_canvas` | the cell screen fzt draws on, and its ANSI text |
@@ -61,9 +62,18 @@ Where the C differs from the Rust:
   not libyaml's words.
 - **Case mapping** uses the house's simple case tables, not Go's full ones.
 - **The ancestor walk** is bounded by a step count, not by a set of rows already seen.
-
-The full-screen terminal loop (the Rust's `terminal.rs` and `vt.rs`) is ported onto ix/tui once
-ix/tui has C (ORD-155).
+- **The terminal loop** (`terminal.rs`) draws and reads through ix/tui, and `vt.rs`, the Rust's
+  port of tcell's input processor, went with it: what a terminal sends is read by ix/tui's parser
+  (crossterm's). So the terminal is asked for kitty's keyboard protocol, the one that parser reads,
+  for Shift+Enter and Shift+Backspace, not also xterm's modifyOtherKeys and win32-input-mode; its
+  mouse modes are crossterm's, which report motion too (the loop ignores it); application keypad
+  mode isn't asked for (the parser reads both forms of the cursor keys). Colours 0 to 15 are written
+  by number (`38;5;n`), as ix/tui writes every palette colour, not by their classic codes. A paste
+  arrives whole and is handed to the menu as the keys it is made of, as tcell handed it over.
+- **The heartbeat** is gone: the Rust's loop also woke every 200 ms; the C wakes only for an event,
+  a title's flash ending or the sync countdown (ORD-166).
+- **The loop's background loads** (the searched folders, the menu check) are waited for as the menu
+  ends, since the provider and the app's frontend aren't the loop's to keep alive.
 
 ## Pieces
 
@@ -73,19 +83,20 @@ ix/tui has C (ORD-155).
   (`provider.c`).
 - `test/`: the Rust's tests, ported: `engine_test.c` (the inline tests of the engine's modules),
   `screen_test.c`, `draw_test.c` (`tests/draw.rs` and a drawn menu), `host_test.c`, `fill_test.c`
-  (`tests/fill.rs`) and `provider_test.c` (`tests/provider.rs`, all but
-  `dir_provider_follows_links`, as ix/platform makes no symbolic links).
+  (`tests/fill.rs`), `provider_test.c` (`tests/provider.rs`) and `terminal_test.c` (`terminal.rs`'s
+  tests, but `the_console_gets_whole_characters`, whose writer ix/platform has, and a served menu
+  driven end to end).
 - `outside.pin`: libyaml 0.2.5, pinned by URL and SHA-256 (kb c-world-outside-code), until the
   world's list of outside libraries takes it (ORD-154).
 - `prefix`: the prefix every non-static name carries, `fzt_` (and `FZT_` for macros).
-- `uses`: the components it uses: ix/base, ix/decl, ix/platform and ix/uniseg.
+- `uses`: the components it uses: ix/base, ix/decl, ix/platform, ix/tui and ix/uniseg.
 
 ## Build and test
 
 With Ammon and its pinned toolchain (romaine-life/ammon), beside checkouts of what `uses` names
 and ix/logline (ix/platform's headers read it):
 
-    ammon . --name fzt --with base=<ix/base> --with decl=<ix/decl> --with platform=<ix/platform> --with logline=<ix/logline> --with uniseg=<ix/uniseg>
+    ammon . --name fzt --with base=<ix/base> --with decl=<ix/decl> --with platform=<ix/platform> --with logline=<ix/logline> --with tui=<ix/tui> --with uniseg=<ix/uniseg>
 
 The tests run under ASan and UBSan, and a test that leaks fails.
 

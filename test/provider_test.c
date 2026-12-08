@@ -1,8 +1,6 @@
 // Folders loaded as they are entered (the Rust's tests/provider.rs; Go: core/provider_test.go,
 // core/expand_path_test.go, core/volatile_test.go, core/enter_folder_test.go): the filesystem's
 // folders, opening at a path, volatile folders and entering a folder by name.
-//
-// The Rust's dir_provider_follows_links is not here: ix/platform makes no symbolic links.
 #include "../src/internal.h"
 #include "check.h"
 
@@ -99,6 +97,79 @@ static void dir_drop(struct buf *dir) {
 }
 
 // --- The filesystem's folders ------------------------------------------------------------------------
+
+// A link at rel under dir to target (a path under dir), a folder's link when dir_link.
+static enum status make_link(const struct buf *dir, const char *target, const char *rel, bool dir_link) {
+    struct buf t = {0}, l = {0};
+    join(&t, dir, target);
+    join(&l, dir, rel);
+    struct error err;
+    enum status st = platform_symlink(fzt_str(&t), fzt_str(&l), dir_link, &err);
+    fzt_text_drop(&t);
+    fzt_text_drop(&l);
+    return st;
+}
+
+// Removes a link, not what it points at.
+static void remove_link(const struct buf *dir, const char *rel, bool dir_link) {
+    struct buf l = {0};
+    join(&l, dir, rel);
+    struct error err;
+#ifdef _WIN32
+    if (dir_link) {
+        (void)platform_dir_remove(fzt_str(&l), &err);
+    } else {
+        (void)platform_file_remove(fzt_str(&l), &err);
+    }
+#else
+    (void)dir_link;
+    (void)platform_file_remove(fzt_str(&l), &err);
+#endif
+    fzt_text_drop(&l);
+}
+
+static void dir_provider_follows_links(void) {
+    struct buf dir = {0};
+    temp_dir(&dir);
+    make_dir(&dir, "real");
+    make_file(&dir, "file.txt");
+    // Links need Developer Mode or an elevated process on Windows; without, there is nothing to
+    // check here, as the Rust's test found.
+    if (make_link(&dir, "real", "dirlink", true) != status_ok) {
+        dir_drop(&dir);
+        return;
+    }
+    CHECK(make_link(&dir, "file.txt", "filelink", false) == status_ok);
+    // A link to nothing: made as a file link, as Go's os.Symlink makes one when its target isn't
+    // there.
+    CHECK(make_link(&dir, "missing", "broken", false) == status_ok);
+
+    struct fzt_dir_provider dp;
+    fzt_dir_provider_init(&dp);
+    struct fzt_items rows = {0};
+    dp.provider.load_children(dp.provider.self, fzt_str(&dir), &rows);
+    const struct {
+        const char *name;
+        bool has_children;
+    } want[] = {{"real", true}, {"dirlink", true}, {"file.txt", false}, {"filelink", false}, {"broken", false}};
+    for (size_t w = 0; w < sizeof want / sizeof want[0]; w++) {
+        bool found = false;
+        for (size_t i = 0; i < rows.len; i++) {
+            if (str_eq(fzt_str(&rows.items[i].fields.items[0]), str_from(want[w].name))) {
+                found = rows.items[i].has_children == want[w].has_children;
+            }
+        }
+        if (!found) fprintf(stderr, "provider_test: %s\n", want[w].name);
+        CHECK(found);
+    }
+    fzt_items_drop(&rows);
+    fzt_dir_provider_drop(&dp);
+    // The links go first, so nothing is removed through them.
+    remove_link(&dir, "dirlink", true);
+    remove_link(&dir, "filelink", false);
+    remove_link(&dir, "broken", false);
+    dir_drop(&dir);
+}
 
 static void dir_provider_lists_folders_then_files_and_leaves_out_git(void) {
     struct buf dir = {0};
@@ -475,6 +546,7 @@ static void a_pick_returns_the_items_original(void) {
 
 int main(void) {
     size_t live = alloc_live();
+    dir_provider_follows_links();
     dir_provider_lists_folders_then_files_and_leaves_out_git();
     expand_to_path_reaches_the_folder();
     expand_to_path_says_when_a_folder_is_missing();

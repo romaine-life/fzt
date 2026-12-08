@@ -110,7 +110,13 @@ static void a_served_menu_picks_what_is_typed(void) {
     CHECK(fzt_terminal_run_on(&screen, &items, &cfg, STR("v1"), &p, &err) == status_ok);
     CHECK(str_eq(fzt_str(&p.kind), STR("select")));
     CHECK(p.has_item && str_eq(fzt_str(&p.item.fields.items[0]), STR("search")));
-    CHECK(str_find(fzt_str(&drawn), STR("radio")) < drawn.len);
+    // The terminal was asked for the menu's modes, and they were put back as it ended.
+    CHECK(contains(&drawn, tui_cmd_enter_alternate_screen));
+    struct buf off = {0};
+    fzt_add(&off, STR(""));
+    tui_cmd_leave_alternate_screen(&off);
+    CHECK(str_ends_with(fzt_str(&drawn), fzt_str(&off)));
+    fzt_text_drop(&off);
     // The menu has ended: what is sent now is dropped.
     fzt_served_input(&input, STR("x"));
     fzt_served_input_drop(&input);
