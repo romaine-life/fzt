@@ -905,4 +905,67 @@ void fzt_handle_shift_enter(struct fzt_state *s);
 // Takes the inspected row's property rows out of the tree.
 void fzt_cleanup_inspect(struct fzt_state *s);
 
+// --- The `:` palette ------------------------------------------------------------------------------
+
+// Adds the `:` folder to the menu: the app's commands first (with its version and `whoami`), fzt's
+// own in a `:` folder inside it. Without an app name, fzt's own are the first level. A top-level
+// hidden `:` folder the menu carried in goes first.
+void fzt_inject_command_folder(struct fzt_state *s, str core_version);
+// Runs one of the palette's rows: fzt's own commands act here and answer "" (or "unloaded",
+// "update"); the app's answer their action. The answer is set in answer. item is not one of s's
+// own rows (a copy), as running it can change them.
+void fzt_handle_command_action(struct fzt_state *s, const struct fzt_item *item, struct buf *answer);
+// Flips tag search for this menu and the palette row that shows it.
+void fzt_toggle_tag_mode(struct fzt_state *s);
+
+// --- The cell screen ------------------------------------------------------------------------------
+
+// What fzt draws on: a terminal screen or a struct fzt_mem_screen.
+struct fzt_canvas {
+    void *self;
+    // Puts a grapheme cluster in a cell.
+    void (*set_content)(void *self, int64_t x, int64_t y, str cluster, struct fzt_style style);
+    void (*size)(void *self, int64_t *w, int64_t *h);
+    void (*show_cursor)(void *self, int64_t x, int64_t y);
+    void (*hide_cursor)(void *self);
+};
+
+// One cell: a whole grapheme cluster, as a tcell cell holds. A wide cluster takes its cell and the
+// next, whose text is empty.
+struct fzt_cell {
+    struct buf text;
+    struct fzt_style style;
+};
+
+// A screen in memory (render.MemScreen): h rows of w cells.
+struct fzt_mem_screen {
+    int64_t w;
+    int64_t h;
+    struct fzt_cell *cells;
+    int64_t cursor_x;
+    int64_t cursor_y;
+};
+
+// A blank screen, its size held to 1 to 500 wide and 1 to 200 tall.
+void fzt_mem_screen_init(struct fzt_mem_screen *m, int64_t w, int64_t h);
+void fzt_mem_screen_drop(struct fzt_mem_screen *m);
+// The screen as a canvas; it draws into m.
+struct fzt_canvas fzt_mem_screen_canvas(struct fzt_mem_screen *m);
+void fzt_mem_screen_set_content(struct fzt_mem_screen *m, int64_t x, int64_t y, str cluster,
+                                struct fzt_style style);
+// Cell (x, y): its cluster and style, and the columns it takes (returned); the right half of a
+// wide cluster takes 0 (MemScreen.Cell).
+size_t fzt_mem_screen_cell(const struct fzt_mem_screen *m, int64_t x, int64_t y, str *text,
+                           struct fzt_style *style);
+// Resets every cell to a space, leaving the cursor where it was.
+void fzt_mem_screen_clear(struct fzt_mem_screen *m);
+// The text, each line's trailing spaces trimmed, appended to out.
+void fzt_mem_screen_snapshot(const struct fzt_mem_screen *m, struct buf *out);
+// The text with style marks: `[H]` before a highlighted cell (green and bold), `[S]` a selected
+// one (the selection's background), `[*]` both.
+void fzt_mem_screen_styled_snapshot(const struct fzt_mem_screen *m, struct buf *out);
+// The screen as ANSI text: a line per row, each with SGR codes where its style changes and a
+// reset at its end (MemScreen.ToANSI).
+void fzt_mem_screen_to_ansi(const struct fzt_mem_screen *m, struct buf *out);
+
 #endif
