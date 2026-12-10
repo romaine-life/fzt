@@ -900,7 +900,7 @@ static void parser_esc_timeout(struct parser *p, struct events *out) {
 
 // What a terminal event hands the engine, appended: a key (none for a release), a left click, the
 // wheel, or a paste's characters as the keys they are, as tcell hands a paste over. Other buttons,
-// releases, motion, focus and resizes hand it nothing.
+// releases, motion, focus, resizes and a clipboard read's answer (fzt asks for none) hand it nothing.
 static void event_inputs(const struct tui_event *e, struct fzt_terminal_inputs *out) {
     switch (e->kind) {
     case tui_event_key: {
@@ -932,6 +932,7 @@ static void event_inputs(const struct tui_event *e, struct fzt_terminal_inputs *
         return;
     }
     case tui_event_resize:
+    case tui_event_clipboard:
     case tui_event_focus_gained:
     case tui_event_focus_lost:
         return;

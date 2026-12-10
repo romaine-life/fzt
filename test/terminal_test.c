@@ -338,6 +338,11 @@ static void a_cell_screen_draws_cells_and_takes_typed_keys(void) {
     fzt_served_open(&screen, &input, 40, 10, (struct fzt_served_output){.self = &c, .draw = take_cells});
     typed(&input, tui_char('s'));
     typed(&input, tui_char('e'));
+    // A clipboard read's answer, which fzt never asks for, types nothing.
+    struct tui_event clip = {.kind = tui_event_clipboard};
+    buf_init(&clip.paste, alloc_heap());
+    buf_put(&clip.paste, STR("zz"));
+    fzt_served_event(&input, &clip);
     fzt_served_resize(&input, 44, 11);
     typed(&input, tui_key_code(tui_key_enter));
     struct fzt_items items;
