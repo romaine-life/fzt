@@ -191,6 +191,34 @@ void fzt_style_commands(struct buf *out, struct fzt_style st) {
     }
 }
 
+void fzt_mem_screen_to_buffer(const struct fzt_mem_screen *m, struct tui_buffer *b) {
+    static const struct {
+        uint16_t bit;
+        tui_modifier mod;
+    } mods[] = {
+        {FZT_BOLD, TUI_BOLD},           {FZT_DIM, TUI_DIM},         {FZT_ITALIC, TUI_ITALIC},
+        {FZT_UNDERLINE, TUI_UNDERLINED}, {FZT_REVERSE, TUI_REVERSED}, {FZT_STRIKETHROUGH, TUI_CROSSED_OUT},
+        {FZT_BLINK, TUI_SLOW_BLINK},
+    };
+    int64_t w = m->w < (int64_t)b->area.width ? m->w : (int64_t)b->area.width;
+    int64_t h = m->h < (int64_t)b->area.height ? m->h : (int64_t)b->area.height;
+    for (int64_t y = 0; y < h; y++) {
+        for (int64_t x = 0; x < w; x++) {
+            const struct fzt_cell *c = at(m, x, y);
+            if (c->text.len == 0) continue; // a wide cluster's right half, which its left writes
+            // The whole style, so a cell keeps nothing of what was drawn there before.
+            struct tui_style s = tui_style_reset();
+            struct tui_color colour;
+            if (term_color(c->style.fg, &colour)) s.fg = colour;
+            if (term_color(c->style.bg, &colour)) s.bg = colour;
+            for (size_t i = 0; i < sizeof mods / sizeof mods[0]; i++) {
+                if ((c->style.attrs & mods[i].bit) != 0) s = tui_style_add(s, mods[i].mod);
+            }
+            tui_buffer_set_string(b, (uint16_t)(b->area.x + x), (uint16_t)(b->area.y + y), fzt_str(&c->text), s);
+        }
+    }
+}
+
 void fzt_mem_screen_to_ansi(const struct fzt_mem_screen *m, struct buf *out) {
     // ix/tui's commands write to a buf with its allocator; out may be fzt's {0}.
     fzt_add(out, STR(""));

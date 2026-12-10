@@ -41,7 +41,7 @@ the version the caller hands in (Ammon's `--stamp`). fzt doesn't read it from gi
 
 | Part | What it gives |
 | --- | --- |
-| `fzt_terminal_*`, `struct fzt_live`, `fzt_served_*` | the menu full screen on this process's terminal or a served one (its frames as bytes or as cells, its input as bytes or typed events), one pick or a loop the app changes from any thread |
+| `fzt_terminal_*`, `struct fzt_live`, `fzt_served_*` | the menu full screen on this process's terminal, a native pane or a served one (its frames as bytes or as cells, its input as bytes or typed events), one pick or a loop the app changes from any thread |
 | `fzt_host_*` | a menu opened from YAML, with keys, clicks, resizes and prompts in, and frames and picks out. `fzt_host_frame_json` writes a frame in the JSON shapes fzt.dll answered with |
 | `fzt_session_*` | the headless session: the menu drawn into an in-memory screen, answered as ANSI text and cells |
 | `fzt_mem_screen_*`, `struct fzt_canvas` | the cell screen fzt draws on, and its ANSI text |
@@ -70,6 +70,12 @@ Where the C differs from the Rust:
   mode isn't asked for (the parser reads both forms of the cursor keys). Colours 0 to 15 are written
   by number (`38;5;n`), as ix/tui writes every palette colour, not by their classic codes. A paste
   arrives whole and is handed to the menu as the keys it is made of, as tcell handed it over.
+- **A native pane** (new with the C, ORD-732; kb c-world-native-panes-now): where the world runs
+  fzt in a native pane, on an app's thread in the one process or as a process the world started
+  with no terminal (neither standard output nor standard error is one), `fzt_terminal_run` and
+  `fzt_terminal_run_loop` draw the menu's cells there through ix/tui's native backend and take the
+  pane's keys, clicks and size as typed events; a pane the world ends cancels the menu. A refused
+  pane, or none, leaves the menu on the process's own terminal as before.
 - **The screen's ANSI text** (`fzt_mem_screen_to_ansi`, MemScreen.ToANSI) is written with ix/tui's
   commands, as the terminal loop draws: a style is a reset, its colours (none for the default),
   then its attributes, each its own sequence, with palette colours by number, where the Rust wrote
@@ -93,10 +99,11 @@ Where the C differs from the Rust:
   are skipped where Windows refuses them, its folder link, a junction there, made everywhere) and
   `terminal_test.c` (`terminal.rs`'s tests, but `the_console_gets_whole_characters`, whose writer
   ix/platform has; `vt.rs`'s, from what a terminal sends to what the engine gets, through ix/tui's
-  parser, with kitty's protocol for the three `the_three_keyboard_protocols_carry_shift` read; and
-  a served menu driven end to end).
-- `uses`: what fzt builds with: ix/base, ix/decl, ix/logline (ix/platform's header reads it),
-  ix/platform, ix/tui and ix/uniseg, and libyaml, which the world's list of outside code (ix/ix
+  parser, with kitty's protocol for the three `the_three_keyboard_protocols_carry_shift` read; a
+  served menu driven end to end; and a menu in a native pane over a fake connection to the world,
+  its cells read back from what it sent).
+- `uses`: what fzt builds with: ix/base, ix/decl, ix/language (a native pane's World),
+  ix/logline (ix/platform's header reads it), ix/platform, ix/tui and ix/uniseg, and libyaml, which the world's list of outside code (ix/ix
   `release/outside.pin`, kb c-world-outside-code) pins.
 - `prefix`: the prefix every non-static name carries, `fzt_` (and `FZT_` for macros).
 

@@ -10,15 +10,20 @@
 //
 // The terminal is opened by name through ix/platform (CONIN$ and CONOUT$, /dev/tty), never through
 // standard input and output, so a caller that captures the program's output gets only the pick.
+// In a native pane (kb c-world-native-panes-now) there is no terminal: fzt_terminal_run and
+// fzt_terminal_run_loop draw the menu's cells there through ix/tui's native backend and take the
+// pane's keys, clicks and size as typed events.
 // What it sends is parsed by ix/tui (crossterm's parser), and everything written to it is ix/tui's
 // commands: fzt holds no escape code (kb c-world-strangers-enforced).
 #include "internal.h"
 
 #include <stdckdint.h>
 
+#include <language.h>
 #include <platform.h>
 #include <tui.h>
 #include <tui_event.h>
+#include <tui_native.h>
 #include <tui_term.h>
 
 // The prompt action of a fzt_live_ask question.
@@ -427,6 +432,8 @@ struct screen_io {
     // The process's own terminal; else served.
     bool own;
     struct platform_terminal *terminal;
+    // A native pane's terminal, drawn as cells (own is false); null for none.
+    struct tui_terminal *native;
     struct fzt_served_output served;
     // A served terminal's size, as its last resize said.
     int64_t cols, rows;
@@ -439,6 +446,13 @@ STATUS static enum status io_write(struct screen_io *io, str bytes, struct error
 }
 
 STATUS static enum status io_size(struct screen_io *io, int64_t *w, int64_t *h, struct error *err) {
+    if (io->native != nullptr) {
+        struct tui_size size;
+        if (tui_terminal_size(io->native, &size, err) != status_ok) return status_failed;
+        *w = size.width;
+        *h = size.height;
+        return status_ok;
+    }
     if (!io->own) {
         *w = io->cols;
         *h = io->rows;
@@ -506,6 +520,22 @@ STATUS static enum status paint(struct painter *p, struct screen_io *io, struct 
     struct fzt_canvas c = fzt_mem_screen_canvas(frame);
     fzt_draw_unified(&c, s, cfg, w, 0, h);
 
+    if (io->native != nullptr) {
+        // ix/tui keeps what the pane shows and sends only the cells that changed.
+        struct tui_frame f;
+        enum status st = tui_terminal_begin(io->native, &f, err);
+        if (st == status_ok) {
+            fzt_mem_screen_to_buffer(frame, f.buffer);
+            if (frame->cursor_x >= 0 && frame->cursor_y >= 0 && frame->cursor_x < frame->w &&
+                frame->cursor_y < frame->h) {
+                f.has_cursor = true;
+                f.cursor = (struct tui_position){.x = (uint16_t)frame->cursor_x, .y = (uint16_t)frame->cursor_y};
+            }
+            st = tui_terminal_end(io->native, &f, err);
+        }
+        painter_shown(p);
+        return st;
+    }
     if (!io->own && io->served.draw != nullptr) {
         enum status st = io->served.draw(io->served.self, frame, p->has_shown ? &p->shown : nullptr, err);
         painter_shown(p);
@@ -1448,6 +1478,122 @@ static void own_stop(struct own_screen *o) {
     fzt_text_drop(&o->off);
 }
 
+// ---- a native pane
+
+// The menu in a native pane. ix/tui gives a pane's messages to the thread that opened it, so a
+// thread of the menu's own opens the pane, carries its events onto the menu's queue, and frees it
+// once the menu is done drawing; the menu draws on the pane's terminal from its own thread.
+struct native_screen {
+    fzt_pane_open open;
+    void *ctx;
+    struct platform_queue *q;
+    struct platform_mutex lock;
+    struct platform_cond cond;
+    bool opened; // the pane was asked for: taken, refused or failed
+    bool taken;
+    bool done; // the menu draws no more: the pane may go
+    enum status st;
+    struct error err;
+    struct tui_native *pane;
+    struct platform_thread *thread;
+};
+
+static void native_run(void *arg) {
+    struct native_screen *ns = arg;
+    struct tui_native *pane = nullptr;
+    bool taken = false;
+    struct error err = {0};
+    enum status st = ns->open(ns->ctx, &pane, &taken, &err);
+    platform_mutex_lock(&ns->lock);
+    ns->opened = true;
+    ns->st = st;
+    ns->err = err;
+    ns->taken = st == status_ok && taken;
+    ns->pane = ns->taken ? pane : nullptr;
+    platform_cond_broadcast(&ns->cond);
+    platform_mutex_unlock(&ns->lock);
+    if (!ns->taken) return;
+    for (;;) {
+        bool ready = false;
+        struct error ended;
+        if (tui_event_poll(UINT64_MAX, &ready, &ended) != status_ok) {
+            // The world ended the pane: nobody can see or answer the menu any more.
+            struct ev e = {.kind = ev_hung_up};
+            ev_send(ns->q, &e);
+            break;
+        }
+        platform_mutex_lock(&ns->lock);
+        bool done = ns->done;
+        platform_mutex_unlock(&ns->lock);
+        if (done) break;
+        if (!ready) continue;
+        struct ev e = {.kind = ev_typed};
+        if (tui_event_read(&e.event, &ended) != status_ok) {
+            e = (struct ev){.kind = ev_hung_up};
+            ev_send(ns->q, &e);
+            break;
+        }
+        ev_send(ns->q, &e);
+    }
+    platform_mutex_lock(&ns->lock);
+    while (!ns->done) platform_cond_wait(&ns->cond, &ns->lock);
+    platform_mutex_unlock(&ns->lock);
+    tui_native_free(pane);
+}
+
+// Whether the menu goes in a native pane: on an app's thread in the world's one process, or in a
+// process the world started with no terminal, which neither its output nor its errors reach (the
+// pick goes to standard output, which a caller may capture from a terminal pane).
+static bool native_wanted(struct lang_world **world) {
+    *world = lang_world_current();
+    if (*world != nullptr) return true;
+    return !platform_file_is_terminal(platform_std_file(platform_std_out)) &&
+           !platform_file_is_terminal(platform_std_file(platform_std_err));
+}
+
+// Opens the menu's native pane, its events going onto q. False, with *ns given back, when the
+// world refused it or there is none: the menu takes the process's own terminal then.
+STATUS static enum status native_start(struct native_screen *ns, fzt_pane_open open, void *ctx,
+                                       struct platform_queue *q, bool *taken, struct error *err) {
+    *ns = (struct native_screen){.open = open, .ctx = ctx, .q = q};
+    *taken = false;
+    platform_mutex_init(&ns->lock);
+    platform_cond_init(&ns->cond);
+    if (platform_thread_start(native_run, ns, 0, "fzt pane", &ns->thread, err) != status_ok) {
+        platform_cond_finish(&ns->cond);
+        platform_mutex_finish(&ns->lock);
+        return status_failed;
+    }
+    platform_mutex_lock(&ns->lock);
+    while (!ns->opened) platform_cond_wait(&ns->cond, &ns->lock);
+    platform_mutex_unlock(&ns->lock);
+    if (ns->taken) {
+        *taken = true;
+        return status_ok;
+    }
+    platform_thread_join(ns->thread);
+    platform_cond_finish(&ns->cond);
+    platform_mutex_finish(&ns->lock);
+    if (ns->st != status_ok) {
+        *err = ns->err;
+        return status_failed;
+    }
+    return status_ok;
+}
+
+// The menu draws no more: its reader stops and the pane is hung up and freed.
+static void native_stop(struct native_screen *ns) {
+    platform_mutex_lock(&ns->lock);
+    ns->done = true;
+    platform_cond_broadcast(&ns->cond);
+    platform_mutex_unlock(&ns->lock);
+    // Wakes the pane's reader, a thread of this app.
+    tui_event_wake();
+    platform_thread_join(ns->thread);
+    platform_cond_finish(&ns->cond);
+    platform_mutex_finish(&ns->lock);
+}
+
 // ---- the entry points
 
 static bool take_once(void *self, struct fzt_terminal_pick *pick) {
@@ -1469,9 +1615,63 @@ static bool take_for_app(void *self, struct fzt_terminal_pick *pick) {
     return false;
 }
 
+// The menu on a native pane taken for it: drawn as cells, its keys typed events.
+STATUS static enum status run_native(struct native_screen *ns, struct platform_queue *q, struct fzt_items *items,
+                                     struct fzt_config *cfg, str engine_version, const struct fzt_terminal_app *app,
+                                     struct fzt_terminal_pick *out, struct error *err) {
+    struct tui_terminal terminal;
+    struct tui_viewport full = {.kind = tui_viewport_fullscreen};
+    enum status st = tui_terminal_init(&terminal, alloc_heap(), tui_native_backend(ns->pane), full, err);
+    if (st != status_ok) {
+        native_stop(ns);
+        fzt_items_drop(items);
+        fzt_config_drop(cfg);
+        return st;
+    }
+    struct screen_io io = {.native = &terminal};
+    struct fzt_live live = {.queue = q};
+    struct loop_app la = {.app = app, .live = &live};
+    struct pick_sink sink = app ? (struct pick_sink){&la, take_for_app} : (struct pick_sink){out, take_once};
+    if (app != nullptr && app->setup != nullptr) app->setup(app->self, &live);
+    st = session_loop(&io, q, items, cfg, engine_version, app ? &live : nullptr, sink, err);
+    tui_terminal_drop(&terminal);
+    native_stop(ns);
+    return st;
+}
+
+enum status fzt_terminal_run_pane(fzt_pane_open open, void *ctx, struct fzt_items *items, struct fzt_config *cfg,
+                                  str engine_version, const struct fzt_terminal_app *app,
+                                  struct fzt_terminal_pick *out, bool *taken, struct error *err) {
+    struct platform_queue *q = ev_queue();
+    struct native_screen ns;
+    enum status st = native_start(&ns, open, ctx, q, taken, err);
+    if (st == status_ok && *taken) {
+        st = run_native(&ns, q, items, cfg, engine_version, app, out, err);
+    }
+    platform_queue_unref(q);
+    return st;
+}
+
+// The world's pane: on the World of the app's thread in the one process, else dialled.
+STATUS static enum status world_pane_open(void *ctx, struct tui_native **out, bool *taken, struct error *err) {
+    struct lang_world *world = ctx;
+    if (world != nullptr) return tui_native_in(alloc_heap(), world, out, taken, err);
+    return tui_native_open(alloc_heap(), out, taken, err);
+}
+
 STATUS static enum status run_own(struct fzt_items *items, struct fzt_config *cfg, str engine_version,
                                   const struct fzt_terminal_app *app, struct fzt_terminal_pick *out,
                                   struct error *err) {
+    struct lang_world *world = nullptr;
+    if (native_wanted(&world)) {
+        bool taken = false;
+        enum status st = fzt_terminal_run_pane(world_pane_open, world, items, cfg, engine_version, app, out, &taken, err);
+        if (st != status_ok && !taken) {
+            fzt_items_drop(items);
+            fzt_config_drop(cfg);
+        }
+        if (st != status_ok || taken) return st;
+    }
     struct platform_queue *q = ev_queue();
     struct own_screen o;
     if (own_start(&o, q, err) != status_ok) {
