@@ -1642,6 +1642,8 @@ STATUS static enum status run_native(struct native_screen *ns, struct platform_q
 enum status fzt_terminal_run_pane(fzt_pane_open open, void *ctx, struct fzt_items *items, struct fzt_config *cfg,
                                   str engine_version, const struct fzt_terminal_app *app,
                                   struct fzt_terminal_pick *out, bool *taken, struct error *err) {
+    // The pick starts empty, as fzt_terminal_run's: a pick that ends the menu replaces it.
+    if (out != nullptr) *out = (struct fzt_terminal_pick){0};
     struct platform_queue *q = ev_queue();
     struct native_screen ns;
     enum status st = native_start(&ns, open, ctx, q, taken, err);
