@@ -258,6 +258,7 @@ enum ev_kind : uint8_t {
     ev_fill,    // a searched folder's rows, loaded in the background (FT-19)
     ev_synced,  // the background check for a newer menu answered
     ev_hung_up, // a served terminal has gone
+    ev_typed,   // a served terminal's typed event (event)
     ev_gone,    // the process's own terminal can't be read any more
 };
 
@@ -276,6 +277,7 @@ struct ev {
     enum ev_kind kind;
     enum live_kind live;
     struct buf bytes;
+    struct tui_event event;
     int64_t cols, rows;
     struct fzt_live_call call;
     struct fzt_live_hook hook;
@@ -296,6 +298,8 @@ struct ev {
 
 static void ev_drop(struct ev *e) {
     fzt_text_drop(&e->bytes);
+    if (e->kind == ev_typed) tui_event_drop(&e->event);
+    e->event = (struct tui_event){0};
     if (e->call.drop != nullptr) e->call.drop(e->call.ctx);
     if (e->hook.drop != nullptr) e->hook.drop(e->hook.ctx);
     e->call = (struct fzt_live_call){0};
@@ -401,6 +405,12 @@ void fzt_served_input(const struct fzt_served_input *input, str bytes) {
     ev_send(input->queue, &e);
 }
 
+void fzt_served_event(const struct fzt_served_input *input, struct tui_event *event) {
+    struct ev e = {.kind = ev_typed, .event = *event};
+    *event = (struct tui_event){0};
+    ev_send(input->queue, &e);
+}
+
 void fzt_served_resize(const struct fzt_served_input *input, int64_t cols, int64_t rows) {
     struct ev e = {.kind = ev_resize, .cols = cols, .rows = rows};
     ev_send(input->queue, &e);
@@ -423,7 +433,7 @@ struct screen_io {
 };
 
 STATUS static enum status io_write(struct screen_io *io, str bytes, struct error *err) {
-    if (bytes.len == 0) return status_ok;
+    if (bytes.len == 0 || (!io->own && io->served.write == nullptr)) return status_ok;
     if (io->own) return platform_terminal_write(io->terminal, bytes, err);
     return io->served.write(io->served.self, bytes, err);
 }
@@ -469,6 +479,8 @@ static bool cell_eq(const struct fzt_cell *a, const struct fzt_cell *b) {
     return str_eq(fzt_str(&a->text), fzt_str(&b->text)) && fzt_style_eq(a->style, b->style);
 }
 
+static void painter_shown(struct painter *p);
+
 STATUS static enum status paint(struct painter *p, struct screen_io *io, struct fzt_state *s,
                                 const struct fzt_config *cfg, struct error *err) {
     int64_t w, h;
@@ -494,6 +506,11 @@ STATUS static enum status paint(struct painter *p, struct screen_io *io, struct 
     struct fzt_canvas c = fzt_mem_screen_canvas(frame);
     fzt_draw_unified(&c, s, cfg, w, 0, h);
 
+    if (!io->own && io->served.draw != nullptr) {
+        enum status st = io->served.draw(io->served.self, frame, p->has_shown ? &p->shown : nullptr, err);
+        painter_shown(p);
+        return st;
+    }
     struct buf out = {0};
     fzt_add(&out, STR(""));
     tui_cmd_hide_cursor(&out);
@@ -529,10 +546,15 @@ STATUS static enum status paint(struct painter *p, struct screen_io *io, struct 
     }
     enum status st = io_write(io, fzt_str(&out), err);
     fzt_text_drop(&out);
-    // What was drawn is now what is shown; the screen shown before is the next frame's, cleared
-    // as it starts, with this frame's cursor.
+    painter_shown(p);
+    return st;
+}
+
+// What was drawn is now what is shown; the screen shown before is the next frame's, cleared as it
+// starts, with this frame's cursor.
+static void painter_shown(struct painter *p) {
     if (!p->has_shown) {
-        fzt_mem_screen_init(&p->shown, frame->w, frame->h);
+        fzt_mem_screen_init(&p->shown, p->frame.w, p->frame.h);
         p->has_shown = true;
     }
     struct fzt_mem_screen drawn = p->frame;
@@ -540,7 +562,6 @@ STATUS static enum status paint(struct painter *p, struct screen_io *io, struct 
     p->shown = drawn;
     p->frame.cursor_x = drawn.cursor_x;
     p->frame.cursor_y = drawn.cursor_y;
-    return st;
 }
 
 // ---- the menu's state
@@ -1249,6 +1270,10 @@ STATUS static enum status session_loop(struct screen_io *io, struct platform_que
         case ev_synced:
             threads_join_one(&threads, e.thread_id);
             apply_sync_check(&l.s, &l.cfg, &e);
+            break;
+        case ev_typed:
+            *FZT_PUSH(&queued) = e.event;
+            e.event = (struct tui_event){0};
             break;
         case ev_hung_up:
             // Nobody can see or answer the menu any more.
