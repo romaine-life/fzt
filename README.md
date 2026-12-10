@@ -41,7 +41,7 @@ the version the caller hands in (Ammon's `--stamp`). fzt doesn't read it from gi
 
 | Part | What it gives |
 | --- | --- |
-| `fzt_terminal_*`, `struct fzt_live`, `fzt_served_*` | the menu full screen on this process's terminal or a served one, one pick or a loop the app changes from any thread |
+| `fzt_terminal_*`, `struct fzt_live`, `fzt_served_*` | the menu full screen on this process's terminal or a served one (its frames as bytes or as cells, its input as bytes or typed events), one pick or a loop the app changes from any thread |
 | `fzt_host_*` | a menu opened from YAML, with keys, clicks, resizes and prompts in, and frames and picks out. `fzt_host_frame_json` writes a frame in the JSON shapes fzt.dll answered with |
 | `fzt_session_*` | the headless session: the menu drawn into an in-memory screen, answered as ANSI text and cells |
 | `fzt_mem_screen_*`, `struct fzt_canvas` | the cell screen fzt draws on, and its ANSI text |

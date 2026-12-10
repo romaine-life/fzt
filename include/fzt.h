@@ -10,6 +10,7 @@
 
 #include <base.h>
 #include <platform.h>
+#include <tui_event.h>
 
 #include <stdint.h>
 
@@ -1339,10 +1340,17 @@ STATUS enum status fzt_terminal_run(struct fzt_items *items, struct fzt_config *
 STATUS enum status fzt_terminal_run_loop(struct fzt_items *items, struct fzt_config *cfg, str engine_version,
                                          const struct fzt_terminal_app *app, struct error *err);
 
-// Where a served terminal's bytes go.
+// Where a served terminal's frames go: as the bytes a terminal reads (write), or as cells (draw).
 struct fzt_served_output {
     void *self;
+    // The menu's terminal output, its modes included; null when draw is set.
     enum status (*write)(void *self, str bytes, struct error *err);
+    // When set, each frame is handed over as cells and no bytes are written (a resident drawing
+    // the world's popups, which cross as cells; ix/language's resident.proto): frame is the whole
+    // screen, its cursor at cursor_x, cursor_y (negative when hidden); shown is what the last call
+    // handed, the same size, or null when every row is to be drawn (the first frame, or a new size).
+    enum status (*draw)(void *self, const struct fzt_mem_screen *frame, const struct fzt_mem_screen *shown,
+                        struct error *err);
 };
 
 // A terminal that isn't this process's own (Go: tui.RunOn's screen over a tcell.Tty): what the
@@ -1368,6 +1376,9 @@ void fzt_served_input_clone(const struct fzt_served_input *input, struct fzt_ser
 void fzt_served_input_drop(struct fzt_served_input *input);
 // Bytes the terminal sent: keys, clicks and pastes, as a terminal sends them.
 void fzt_served_input(const struct fzt_served_input *input, str bytes);
+// A key, a click or a paste already typed (event taken), as the parser of fzt_served_input makes
+// them: for a screen whose input crosses typed rather than as a terminal's bytes.
+void fzt_served_event(const struct fzt_served_input *input, struct tui_event *event);
 // The terminal is now cols by rows.
 void fzt_served_resize(const struct fzt_served_input *input, int64_t cols, int64_t rows);
 // The terminal has gone (its popup closed): the menu ends as cancelled.

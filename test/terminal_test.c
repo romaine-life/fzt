@@ -99,7 +99,7 @@ static void a_served_menu_picks_what_is_typed(void) {
     fzt_add(&drawn, STR(""));
     struct fzt_served screen;
     struct fzt_served_input input;
-    fzt_served_open(&screen, &input, 40, 10, (struct fzt_served_output){&drawn, collect});
+    fzt_served_open(&screen, &input, 40, 10, (struct fzt_served_output){.self = &drawn, .write = collect});
     fzt_served_input(&input, STR("se"));
     fzt_served_input(&input, STR("\r"));
     struct fzt_items items;
@@ -129,7 +129,7 @@ static void a_served_menu_hung_up_is_cancelled(void) {
     fzt_add(&drawn, STR(""));
     struct fzt_served screen;
     struct fzt_served_input input;
-    fzt_served_open(&screen, &input, 40, 10, (struct fzt_served_output){&drawn, collect});
+    fzt_served_open(&screen, &input, 40, 10, (struct fzt_served_output){.self = &drawn, .write = collect});
     fzt_served_input(&input, STR("ra"));
     fzt_served_hang_up(&input);
     fzt_served_input_drop(&input);
@@ -179,7 +179,7 @@ static void a_loop_hands_every_pick_to_the_app(void) {
     fzt_add(&drawn, STR(""));
     struct fzt_served screen;
     struct fzt_served_input input;
-    fzt_served_open(&screen, &input, 40, 10, (struct fzt_served_output){&drawn, collect});
+    fzt_served_open(&screen, &input, 40, 10, (struct fzt_served_output){.self = &drawn, .write = collect});
     // A pick from a search, a resize, and a pick at rest; the app closes the menu after it, and
     // its update from setup has run by then.
     fzt_served_input(&input, STR("ra\r"));
@@ -302,6 +302,63 @@ static void mouse_and_paste(void) {
                    sizeof want / sizeof want[0]));
 }
 
+// A served screen of cells, with its input typed: each frame comes as cells, the first whole and
+// the rest against what was shown, and no terminal bytes are written.
+struct cells {
+    int frames;
+    int whole;
+    bool saw_search;
+};
+
+STATUS static enum status take_cells(void *self, const struct fzt_mem_screen *frame, const struct fzt_mem_screen *shown,
+                                     struct error *err) {
+    (void)err;
+    struct cells *c = self;
+    c->frames++;
+    if (shown == nullptr) c->whole++;
+    else CHECK(shown->w == frame->w && shown->h == frame->h);
+    struct buf text = {0};
+    fzt_add(&text, STR(""));
+    fzt_mem_screen_snapshot(frame, &text);
+    str t = fzt_str(&text);
+    if (str_find(t, STR("search")) < t.len) c->saw_search = true;
+    fzt_text_drop(&text);
+    return status_ok;
+}
+
+static void typed(struct fzt_served_input *input, struct tui_key_code code) {
+    struct tui_event e = {.kind = tui_event_key, .key = tui_key_new(code, 0)};
+    fzt_served_event(input, &e);
+}
+
+static void a_cell_screen_draws_cells_and_takes_typed_keys(void) {
+    struct cells c = {0};
+    struct fzt_served screen;
+    struct fzt_served_input input;
+    fzt_served_open(&screen, &input, 40, 10, (struct fzt_served_output){.self = &c, .draw = take_cells});
+    typed(&input, tui_char('s'));
+    typed(&input, tui_char('e'));
+    fzt_served_resize(&input, 44, 11);
+    typed(&input, tui_key_code(tui_key_enter));
+    struct fzt_items items;
+    menu(&items);
+    struct fzt_config cfg = {.tiered = true, .border = true};
+    struct fzt_terminal_pick p;
+    struct error err;
+    CHECK(fzt_terminal_run_on(&screen, &items, &cfg, STR("v1"), &p, &err) == status_ok);
+    CHECK(pick_is(&p, "select", "search"));
+    CHECK(c.saw_search);
+    CHECK(c.frames >= 3);
+    CHECK(c.whole == 2); // the first frame, and the first after the resize
+    // An event typed after the menu ended is dropped with its text.
+    struct tui_event paste = {.kind = tui_event_paste};
+    buf_init(&paste.paste, alloc_heap());
+    buf_put(&paste.paste, STR("late"));
+    fzt_served_event(&input, &paste);
+    fzt_served_input_drop(&input);
+    fzt_terminal_pick_drop(&p);
+}
+
 int main(void) {
     size_t live = alloc_live();
     keys_reach_the_engine_as_tcell_hands_them_over();
@@ -314,6 +371,7 @@ int main(void) {
     a_served_menu_picks_what_is_typed();
     a_served_menu_hung_up_is_cancelled();
     a_loop_hands_every_pick_to_the_app();
+    a_cell_screen_draws_cells_and_takes_typed_keys();
     CHECK(alloc_live() == live);
     return check_end("terminal_test");
 }
