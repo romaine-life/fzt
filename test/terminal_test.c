@@ -3,7 +3,10 @@
 #include "../src/internal.h"
 #include "check.h"
 
+#include <string.h>
+
 #include <tui.h>
+#include <tui_native.h>
 
 static struct fzt_terminal_key key(struct tui_key_code code, tui_key_modifiers mods) {
     struct fzt_terminal_key k = {0};
@@ -364,6 +367,228 @@ static void a_cell_screen_draws_cells_and_takes_typed_keys(void) {
     fzt_terminal_pick_drop(&p);
 }
 
+// ---- a native pane, over a fake connection to the world (ix/tui's native tests' fake)
+
+// A connection whose reads are in's bytes, then its end; what is written is appended to out.
+struct fake_conn {
+    struct lang_conn base;
+    struct buf in;
+    size_t at;
+    struct buf *out;
+};
+
+STATUS static enum status fake_read(struct lang_conn *c, void *buffer, size_t cap, size_t *got, struct error *err) {
+    struct fake_conn *f = (struct fake_conn *)c;
+    str in = buf_str(&f->in);
+    if (f->at == in.len) {
+        error_set(err, "the fake connection ended");
+        return status_failed;
+    }
+    size_t n = in.len - f->at < cap ? in.len - f->at : cap;
+    memcpy(buffer, &in.ptr[f->at], n);
+    f->at += n;
+    *got = n;
+    return status_ok;
+}
+
+STATUS static enum status fake_write(struct lang_conn *c, str bytes, struct error *err) {
+    (void)err;
+    buf_put(((struct fake_conn *)c)->out, bytes);
+    return status_ok;
+}
+
+static void fake_shutdown(struct lang_conn *c) {
+    (void)c;
+}
+
+static void fake_free(struct lang_conn *c) {
+    struct fake_conn *f = (struct fake_conn *)c;
+    buf_drop(&f->in);
+    ALLOC_DROP(alloc_heap(), f, 1);
+}
+
+static struct fake_conn *fake_new(struct buf *out) {
+    struct fake_conn *f = ALLOC_ZEROED(alloc_heap(), struct fake_conn, 1);
+    f->base = (struct lang_conn){.read = fake_read, .write = fake_write, .shutdown = fake_shutdown, .free = fake_free};
+    buf_init(&f->in, alloc_heap());
+    f->out = out;
+    return f;
+}
+
+// FromSessions{pane: to} on f's reads (to taken).
+static void say(struct fake_conn *f, struct lang_to_pane *to) {
+    struct allocator *a = alloc_heap();
+    struct lang_from_sessions *from = lang_new(a, &lang_from_sessions_desc);
+    lang_from_sessions_set_pane(from, to);
+    struct buf payload;
+    buf_init(&payload, a);
+    lang_encode(&lang_from_sessions_desc, from, &payload);
+    lang_append_frame(&f->in, LANG_MSG_PANE, 0, buf_str(&payload));
+    buf_drop(&payload);
+    lang_free(a, &lang_from_sessions_desc, from);
+}
+
+static void say_started(struct fake_conn *f, uint32_t cols, uint32_t rows) {
+    struct allocator *a = alloc_heap();
+    struct lang_pane_started *s = lang_new(a, &lang_pane_started_desc);
+    s->pane = 7;
+    s->size = lang_new(a, &lang_resize_desc);
+    s->size->cols = cols;
+    s->size->rows = rows;
+    struct lang_to_pane *to = lang_new(a, &lang_to_pane_desc);
+    lang_to_pane_set_started(to, s);
+    say(f, to);
+}
+
+static void say_text(struct fake_conn *f, str text) {
+    struct allocator *a = alloc_heap();
+    struct lang_key *k = lang_new(a, &lang_key_desc);
+    lang_key_set_text(k, lang_str_copy(a, text));
+    struct lang_to_pane *to = lang_new(a, &lang_to_pane_desc);
+    lang_to_pane_set_key(to, k);
+    say(f, to);
+}
+
+static void say_enter(struct fake_conn *f) {
+    struct allocator *a = alloc_heap();
+    struct lang_key *k = lang_new(a, &lang_key_desc);
+    lang_key_set_named(k, lang_key_enter);
+    struct lang_to_pane *to = lang_new(a, &lang_to_pane_desc);
+    lang_to_pane_set_key(to, k);
+    say(f, to);
+}
+
+static const struct lang_caller_facts pane_caller = {.pid = 4242, .tty = {"", 0}, .working_directory = {"/w", 2}};
+
+// The pane over the fake in ctx; the world takes it.
+STATUS static enum status fake_pane_open(void *ctx, struct tui_native **out, bool *taken, struct error *err) {
+    struct fake_conn *f = ctx;
+    return tui_native_over(alloc_heap(), &f->base, &pane_caller, out, taken, err);
+}
+
+// The cells the menu drew in the pane: each Run's text at its row, in a w by h grid of text.
+static void drawn_cells(str bytes, size_t w, size_t h, struct buf *grid, size_t *frames) {
+    struct allocator *a = alloc_heap();
+    struct buf none = {0};
+    fzt_add(&none, STR(""));
+    struct fake_conn *f = fake_new(&none);
+    buf_put(&f->in, bytes);
+    struct buf payload;
+    buf_init(&payload, a);
+    struct buf rows[16];
+    for (size_t y = 0; y < h; y++) {
+        buf_init(&rows[y], a);
+        for (size_t x = 0; x < w; x++) buf_put_byte(&rows[y], ' ');
+    }
+    *frames = 0;
+    for (;;) {
+        uint32_t type = 0;
+        buf_clear(&payload);
+        struct error err;
+        if (lang_read_frame(&f->base, &type, &payload, &err) != status_ok) break;
+        struct lang_to_sessions *m = lang_new(a, &lang_to_sessions_desc);
+        if (lang_decode(a, &lang_to_sessions_desc, buf_str(&payload), m, &err) == status_ok) {
+            struct lang_from_pane *from = lang_to_sessions_get_pane(m);
+            struct lang_draw *d = from != nullptr ? lang_from_pane_get_draw(from) : nullptr;
+            if (d != nullptr) (*frames)++;
+            for (size_t i = 0; d != nullptr && i < d->ops.len; i++) {
+                const struct lang_run *r = lang_draw_op_get_run(&d->ops.items[i]);
+                if (r == nullptr || r->row >= h) continue;
+                size_t x = r->col;
+                for (size_t c = 0; c < r->cells.len && x < w; c++) {
+                    str t = r->cells.items[c].text;
+                    // ASCII only in this menu: a cell a byte.
+                    if (t.len == 1) rows[r->row].ptr[x] = t.ptr[0];
+                    x += r->cells.items[c].width > 0 ? r->cells.items[c].width : 1;
+                }
+            }
+        }
+        lang_free(a, &lang_to_sessions_desc, m);
+    }
+    for (size_t y = 0; y < h; y++) {
+        buf_put(grid, buf_str(&rows[y]));
+        buf_put_byte(grid, '\n');
+        buf_drop(&rows[y]);
+    }
+    buf_drop(&payload);
+    f->base.free(&f->base);
+    fzt_text_drop(&none);
+}
+
+// In a native pane the menu draws cells and takes the pane's keys: "se" and Enter pick search.
+static void a_native_pane_draws_the_menus_cells_and_takes_its_keys(void) {
+    struct buf out = {0};
+    fzt_add(&out, STR(""));
+    struct fake_conn *f = fake_new(&out);
+    say_started(f, 30, 8);
+    say_text(f, STR("s"));
+    say_text(f, STR("e"));
+    say_enter(f);
+    struct fzt_items items;
+    menu(&items);
+    struct fzt_config cfg = {.tiered = true, .border = true};
+    struct fzt_terminal_pick p;
+    struct error err;
+    bool taken = false;
+    CHECK(fzt_terminal_run_pane(fake_pane_open, f, &items, &cfg, STR("v1"), nullptr, &p, &taken, &err) == status_ok);
+    CHECK(taken);
+    CHECK(pick_is(&p, "select", "search"));
+    struct buf grid = {0};
+    fzt_add(&grid, STR(""));
+    size_t frames = 0;
+    drawn_cells(fzt_str(&out), 30, 8, &grid, &frames);
+    CHECK(frames >= 2);
+    CHECK(str_find(fzt_str(&grid), STR("radio")) < grid.len);
+    CHECK(str_find(fzt_str(&grid), STR("search")) < grid.len);
+    if (str_find(fzt_str(&grid), STR("search")) == grid.len) fprintf(stderr, "%.*s", (int)grid.len, grid.ptr);
+    fzt_text_drop(&grid);
+    fzt_terminal_pick_drop(&p);
+    fzt_text_drop(&out);
+}
+
+// A world that ends the pane cancels the menu.
+static void a_native_pane_ended_cancels_the_menu(void) {
+    struct buf out = {0};
+    fzt_add(&out, STR(""));
+    struct fake_conn *f = fake_new(&out);
+    say_started(f, 30, 8);
+    struct fzt_items items;
+    menu(&items);
+    struct fzt_config cfg = {.tiered = true};
+    struct fzt_terminal_pick p;
+    struct error err;
+    bool taken = false;
+    CHECK(fzt_terminal_run_pane(fake_pane_open, f, &items, &cfg, STR("v1"), nullptr, &p, &taken, &err) == status_ok);
+    CHECK(taken);
+    CHECK(str_eq(fzt_str(&p.kind), STR("cancel")));
+    fzt_terminal_pick_drop(&p);
+    fzt_text_drop(&out);
+}
+
+// A world that refuses the pane leaves the menu to the process's own terminal, nothing taken.
+STATUS static enum status refusing_open(void *ctx, struct tui_native **out, bool *taken, struct error *err) {
+    (void)ctx;
+    (void)err;
+    *out = nullptr;
+    *taken = false;
+    return status_ok;
+}
+
+static void a_refused_pane_takes_nothing(void) {
+    struct fzt_items items;
+    menu(&items);
+    struct fzt_config cfg = {.tiered = true};
+    struct fzt_terminal_pick p = {0};
+    struct error err;
+    bool taken = true;
+    CHECK(fzt_terminal_run_pane(refusing_open, nullptr, &items, &cfg, STR("v1"), nullptr, &p, &taken, &err) ==
+          status_ok);
+    CHECK(!taken);
+    CHECK(items.len == 2);
+    fzt_items_drop(&items);
+    fzt_config_drop(&cfg);
+}
+
 int main(void) {
     size_t live = alloc_live();
     keys_reach_the_engine_as_tcell_hands_them_over();
@@ -377,6 +602,9 @@ int main(void) {
     a_served_menu_hung_up_is_cancelled();
     a_loop_hands_every_pick_to_the_app();
     a_cell_screen_draws_cells_and_takes_typed_keys();
+    a_native_pane_draws_the_menus_cells_and_takes_its_keys();
+    a_native_pane_ended_cancels_the_menu();
+    a_refused_pane_takes_nothing();
     CHECK(alloc_live() == live);
     return check_end("terminal_test");
 }

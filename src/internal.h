@@ -6,6 +6,7 @@
 
 #include <stdckdint.h>
 #include <tui_event.h>
+#include <tui_native.h>
 #include <uniseg.h>
 
 // Stable sort of n elements of size bytes by less (a merge sort: the Rust's sort_by is stable).
@@ -62,8 +63,20 @@ static inline str fzt_str_tail(str s, size_t at) {
 void fzt_style_commands(struct buf *out, struct fzt_style st);
 // w and h as a screen holds them: 1 to 500 columns and 1 to 200 rows.
 void fzt_mem_screen_fit(int64_t *w, int64_t *h);
+// m's cells written into b from its top left, as far as both reach: each cluster in its style, a
+// wide one over its two cells (a native pane's frame, drawn through ix/tui).
+void fzt_mem_screen_to_buffer(const struct fzt_mem_screen *m, struct tui_buffer *b);
 
 // The terminal loop's halves (terminal.c), for its tests.
+
+// Opens a native pane for the menu, on the thread that will read it: *taken when the world took it
+// (*out then the pane's), false when it refused or there is no world.
+typedef enum status (*fzt_pane_open)(void *ctx, struct tui_native **out, bool *taken, struct error *err);
+// fzt_terminal_run (app null, the pick in out) or fzt_terminal_run_loop on the native pane open
+// opens. *taken false (items and cfg left as they were) when there is none to run on.
+STATUS enum status fzt_terminal_run_pane(fzt_pane_open open, void *ctx, struct fzt_items *items, struct fzt_config *cfg,
+                                         str engine_version, const struct fzt_terminal_app *app,
+                                         struct fzt_terminal_pick *out, bool *taken, struct error *err);
 
 // A key as the engine takes it.
 struct fzt_terminal_key {
