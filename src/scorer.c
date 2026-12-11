@@ -30,24 +30,43 @@ static bool is_word_boundary(uint32_t r) {
     return fzt_is_space(r) || r == ' ' || r == '/' || r == '-' || r == '_' || r == '>';
 }
 
+// How well query matches text, left to right, both lowered one character at a time by uniseg
+// (no Final_Sigma: Σ is σ, as Go's ToLower had it): +1 a matched character, +2 instead when it
+// follows the last match, +3 at the start or after a word boundary. The indices are characters of
+// text as it is, not of its lower case: a character that lowers to more than one (İ to i and
+// U+0307) is one index and scores once however many of its lowered characters the query matches.
 struct fzt_fuzzy fzt_fuzzy_match(str text, str query) {
     struct fzt_fuzzy res = {.found = true};
     if (query.len == 0) return res;
+    struct buf low = {0};
+    buf_init(&low, alloc_heap());
     struct fzt_runes q = {0};
-    fzt_runes_set(&q, query);
-    for (size_t i = 0; i < q.len; i++) q.items[i] = fzt_to_lower(q.items[i]);
+    for (size_t at = 0; at < query.len;) {
+        size_t start = at;
+        (void)fzt_utf8_next(query, &at);
+        str l = fzt_case_of(&low, str_slice(query, start, at - start), false);
+        for (size_t k = 0; k < l.len;) *FZT_PUSH(&q) = fzt_utf8_next(l, &k);
+    }
     size_t qi = 0;
     int64_t last = -1;
     uint32_t before = 0;
     size_t i = 0;
     for (size_t at = 0; at < text.len && qi < q.len; i++) {
+        size_t start = at;
         uint32_t orig = fzt_utf8_next(text, &at);
-        if (runes_match(fzt_to_lower(orig), q.items[qi])) {
+        str l = fzt_case_of(&low, str_slice(text, start, at - start), false);
+        bool matched = false;
+        for (size_t k = 0; k < l.len && qi < q.len;) {
+            if (runes_match(fzt_utf8_next(l, &k), q.items[qi])) {
+                matched = true;
+                qi++;
+            }
+        }
+        if (matched) {
             *FZT_PUSH(&res.indices) = i;
             res.score += last == (int64_t)i - 1 ? 2 : 1;
             if (i == 0 || is_word_boundary(before)) res.score += 3;
             last = (int64_t)i;
-            qi++;
         }
         before = orig;
     }
@@ -57,6 +76,7 @@ struct fzt_fuzzy fzt_fuzzy_match(str text, str query) {
         FZT_LIST_DROP(&res.indices);
     }
     FZT_LIST_DROP(&q);
+    buf_drop(&low);
     return res;
 }
 

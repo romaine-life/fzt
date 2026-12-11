@@ -1,5 +1,5 @@
 // Lists and text: fzt's growable arrays, its owned strings, and Go's string rules where fzt's
-// results depend on them (unicode.ToLower, IsSpace, strings.Fields, EqualFold, strconv.Quote).
+// results depend on them (IsSpace, strings.Fields, EqualFold, strconv.Quote). Case is ix/uniseg's.
 #include "internal.h"
 
 #include <stdarg.h>
@@ -216,53 +216,6 @@ bool fzt_is_space(uint32_t r) {
     }
 }
 
-// Unicode's simple lower case for Latin, Greek, Cyrillic and fullwidth Latin (guitar-tabs'
-// table). Other scripts keep their case: a listed difference from Go's full tables.
-uint32_t fzt_to_lower(uint32_t r) {
-    if (r < 0x80) return (r >= 'A' && r <= 'Z') ? r + 32 : r;
-    if (r >= 0xc0 && r <= 0xde && r != 0xd7) return r + 32;
-    if (r == 0x130) return 'i';
-    if (r == 0x178) return 0xff;
-    if ((r >= 0x100 && r <= 0x12f) || (r >= 0x132 && r <= 0x137) || (r >= 0x14a && r <= 0x177) ||
-        (r >= 0x460 && r <= 0x481) || (r >= 0x48a && r <= 0x4bf) || (r >= 0x1e00 && r <= 0x1e95) ||
-        (r >= 0x1ea0 && r <= 0x1eff)) {
-        return (r % 2 == 0) ? r + 1 : r;
-    }
-    if ((r >= 0x139 && r <= 0x148) || (r >= 0x179 && r <= 0x17e)) return (r % 2 == 1) ? r + 1 : r;
-    if (r == 0x386) return 0x3ac;
-    if (r >= 0x388 && r <= 0x38a) return r + 37;
-    if (r == 0x38c) return 0x3cc;
-    if (r == 0x38e || r == 0x38f) return r + 63;
-    if ((r >= 0x391 && r <= 0x3a1) || (r >= 0x3a3 && r <= 0x3ab)) return r + 32;
-    if (r >= 0x400 && r <= 0x40f) return r + 80;
-    if (r >= 0x410 && r <= 0x42f) return r + 32;
-    if (r >= 0xff21 && r <= 0xff3a) return r + 32;
-    return r;
-}
-
-// The same table read the other way.
-uint32_t fzt_to_upper(uint32_t r) {
-    if (r < 0x80) return (r >= 'a' && r <= 'z') ? r - 32 : r;
-    if (r >= 0xe0 && r <= 0xfe && r != 0xf7) return r - 32;
-    if (r == 0xff) return 0x178;
-    if ((r >= 0x101 && r <= 0x12f) || (r >= 0x133 && r <= 0x137) || (r >= 0x14b && r <= 0x177) ||
-        (r >= 0x461 && r <= 0x481) || (r >= 0x48b && r <= 0x4bf) || (r >= 0x1e01 && r <= 0x1e95) ||
-        (r >= 0x1ea1 && r <= 0x1eff)) {
-        return (r % 2 == 1) ? r - 1 : r;
-    }
-    if ((r >= 0x13a && r <= 0x148) || (r >= 0x17a && r <= 0x17e)) return (r % 2 == 0) ? r - 1 : r;
-    if (r == 0x3ac) return 0x386;
-    if (r >= 0x3ad && r <= 0x3af) return r - 37;
-    if (r == 0x3cc) return 0x38c;
-    if (r == 0x3cd || r == 0x3ce) return r - 63;
-    if ((r >= 0x3b1 && r <= 0x3c1) || (r >= 0x3c3 && r <= 0x3cb)) return r - 32;
-    if (r == 0x3c2) return 0x3a3;
-    if (r >= 0x450 && r <= 0x45f) return r - 80;
-    if (r >= 0x430 && r <= 0x44f) return r - 32;
-    if (r >= 0xff41 && r <= 0xff5a) return r - 32;
-    return r;
-}
-
 void fzt_fields(str s, struct fzt_strings *out) {
     size_t at = 0;
     while (at < s.len) {
@@ -283,22 +236,46 @@ void fzt_fields(str s, struct fzt_strings *out) {
     }
 }
 
-// Go's unicode.SimpleFold orbit, for the table above: a character folds with its lower and upper
-// case.
-static bool fold_eq(uint32_t a, uint32_t b) {
-    if (a == b) return true;
-    return fzt_to_lower(a) == fzt_to_lower(b) || fzt_to_upper(a) == fzt_to_upper(b);
+str fzt_case_of(struct buf *scratch, str c, bool upper) {
+    size_t at = 0;
+    uint32_t r = fzt_utf8_next(c, &at);
+    buf_clear(scratch);
+    if (at != c.len || (r == 0xfffd && at == 1)) {
+        // Not one valid character: an invalid byte reads as U+FFFD.
+        fzt_add_rune(scratch, 0xfffd);
+    } else if (upper) {
+        uniseg_uppercase(scratch, c);
+    } else {
+        uniseg_lowercase(scratch, c);
+    }
+    return buf_str(scratch);
 }
 
+// Go's strings.EqualFold through uniseg's case: two characters fold together when they are
+// equal, or their lower cases are, or their upper cases are (ß and ẞ, K and the Kelvin sign, s and
+// ſ, σ and ς). Character by character, so ß never equals "ss", as in Go.
 bool fzt_equal_fold(str s, str t) {
+    struct buf x = {0};
+    struct buf y = {0};
+    buf_init(&x, alloc_heap());
+    buf_init(&y, alloc_heap());
     size_t i = 0;
     size_t j = 0;
-    while (i < s.len && j < t.len) {
+    bool equal = true;
+    while (equal && i < s.len && j < t.len) {
+        size_t si = i;
+        size_t tj = j;
         uint32_t a = fzt_utf8_next(s, &i);
         uint32_t b = fzt_utf8_next(t, &j);
-        if (!fold_eq(a, b)) return false;
+        if (a == b) continue;
+        str ca = str_slice(s, si, i - si);
+        str cb = str_slice(t, tj, j - tj);
+        equal = str_eq(fzt_case_of(&x, ca, false), fzt_case_of(&y, cb, false)) ||
+                str_eq(fzt_case_of(&x, ca, true), fzt_case_of(&y, cb, true));
     }
-    return i == s.len && j == t.len;
+    buf_drop(&x);
+    buf_drop(&y);
+    return equal && i == s.len && j == t.len;
 }
 
 // Go's unicode.IsPrint, near enough for menu text: letters, marks, numbers, punctuation and

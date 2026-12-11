@@ -209,7 +209,8 @@ void fzt_serialize_tree(const struct fzt_context *ctx, struct buf *out) {
 bool fzt_parse_quick(str v, bool *quick) {
     str t = fzt_trim_space(v);
     struct buf lower = {0};
-    for (size_t at = 0; at < t.len;) fzt_add_rune(&lower, fzt_to_lower(fzt_utf8_next(t, &at)));
+    buf_init(&lower, alloc_heap());
+    uniseg_lowercase(&lower, t);
     str l = fzt_str(&lower);
     bool ok = true;
     if (str_eq(l, STR("true")) || str_eq(l, STR("yes")) || str_eq(l, STR("1"))) {
