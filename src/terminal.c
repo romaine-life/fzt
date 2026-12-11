@@ -1541,14 +1541,12 @@ static void native_run(void *arg) {
     tui_native_free(pane);
 }
 
-// Whether the menu goes in a native pane: on an app's thread in the world's one process, or in a
-// process the world started with no terminal, which neither its output nor its errors reach (the
-// pick goes to standard output, which a caller may capture from a terminal pane).
+// Whether the menu goes in a native pane: on an app's thread in the world's one process, whose
+// World is the thread's. A native pane's program is always an app there (ORD-565), so a process of
+// its own never asks for one.
 static bool native_wanted(struct lang_world **world) {
     *world = lang_world_current();
-    if (*world != nullptr) return true;
-    return !platform_file_is_terminal(platform_std_file(platform_std_out)) &&
-           !platform_file_is_terminal(platform_std_file(platform_std_err));
+    return *world != nullptr;
 }
 
 // Opens the menu's native pane, its events going onto q. False, with *ns given back, when the
@@ -1654,11 +1652,9 @@ enum status fzt_terminal_run_pane(fzt_pane_open open, void *ctx, struct fzt_item
     return st;
 }
 
-// The world's pane: on the World of the app's thread in the one process, else dialled.
+// The world's pane, on the World of the app's thread in the one process.
 STATUS static enum status world_pane_open(void *ctx, struct tui_native **out, bool *taken, struct error *err) {
-    struct lang_world *world = ctx;
-    if (world != nullptr) return tui_native_in(alloc_heap(), world, out, taken, err);
-    return tui_native_open(alloc_heap(), out, taken, err);
+    return tui_native_in(alloc_heap(), ctx, out, taken, err);
 }
 
 STATUS static enum status run_own(struct fzt_items *items, struct fzt_config *cfg, str engine_version,

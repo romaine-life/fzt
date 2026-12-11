@@ -71,8 +71,8 @@ Where the C differs from the Rust:
   by number (`38;5;n`), as ix/tui writes every palette colour, not by their classic codes. A paste
   arrives whole and is handed to the menu as the keys it is made of, as tcell handed it over.
 - **A native pane** (new with the C, ORD-732; kb c-world-native-panes-now): where the world runs
-  fzt in a native pane, on an app's thread in the one process or as a process the world started
-  with no terminal (neither standard output nor standard error is one), `fzt_terminal_run` and
+  fzt in a native pane, on an app's thread in the one process (the thread's World opens a pane
+  channel; a process of its own never asks for one, ORD-565), `fzt_terminal_run` and
   `fzt_terminal_run_loop` draw the menu's cells there through ix/tui's native backend and take the
   pane's keys, clicks and size as typed events; a pane the world ends cancels the menu. A refused
   pane, or none, leaves the menu on the process's own terminal as before.
@@ -100,8 +100,8 @@ Where the C differs from the Rust:
   `terminal_test.c` (`terminal.rs`'s tests, but `the_console_gets_whole_characters`, whose writer
   ix/platform has; `vt.rs`'s, from what a terminal sends to what the engine gets, through ix/tui's
   parser, with kitty's protocol for the three `the_three_keyboard_protocols_carry_shift` read; a
-  served menu driven end to end; and a menu in a native pane over a fake connection to the world,
-  its cells read back from what it sent).
+  served menu driven end to end; and a menu in a native pane on an in-process World whose core is
+  the test's, its cells read back from the frames it published).
 - `uses`: what fzt builds with: ix/base, ix/decl, ix/language (a native pane's World),
   ix/logline (ix/platform's header reads it), ix/platform, ix/tui and ix/uniseg, and libyaml, which the world's list of outside code (ix/ix
   `release/outside.pin`, kb c-world-outside-code) pins.
