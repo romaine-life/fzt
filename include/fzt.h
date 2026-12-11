@@ -93,13 +93,9 @@ uint32_t fzt_utf8_next(str s, size_t *at);
 size_t fzt_rune_count(str s);
 // Go's unicode.IsSpace.
 bool fzt_is_space(uint32_t r);
-// Go's unicode.ToLower and ToUpper for Latin, Greek, Cyrillic and fullwidth Latin; other scripts
-// keep their case (a listed difference).
-uint32_t fzt_to_lower(uint32_t r);
-uint32_t fzt_to_upper(uint32_t r);
 // Go's strings.Fields: s's words between runs of space.
 void fzt_fields(str s, struct fzt_strings *out);
-// Go's strings.EqualFold, on bytes.
+// Go's strings.EqualFold, on bytes, through uniseg's case one character at a time.
 bool fzt_equal_fold(str s, str t);
 // Go's strconv.Quote, appended to out.
 void fzt_quote(struct buf *out, str s);

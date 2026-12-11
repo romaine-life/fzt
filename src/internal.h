@@ -13,6 +13,12 @@
 void fzt_stable_sort(void *items, size_t n, size_t size, bool (*less)(const void *a, const void *b, void *ctx),
                      void *ctx);
 
+// One character's lower or upper case from ix/uniseg (Rust's char::to_lowercase or
+// to_uppercase), in scratch (set up with buf_init), which the result points into. c is the bytes of
+// one character; anything else (an invalid byte) cases as U+FFFD. One character may case to more
+// than one: İ lowers to i and U+0307, ß uppers to SS.
+str fzt_case_of(struct buf *scratch, str c, bool upper);
+
 // xterm's 256 colours as tcell has them.
 struct fzt_rgb fzt_xterm_rgb(uint8_t n);
 // Go's strconv.FormatFloat(f, 'g', -1, 64), as yaml.v3 writes a float (appended).

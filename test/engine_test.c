@@ -24,6 +24,73 @@ static void scores_as_documented(void) {
     CHECK(score_of("string lab", "string-lab") == score_of("string lab", "string lab"));
 }
 
+// The characters of text a query matched, as the highlights take them.
+static bool indices_are(const char *text, const char *query, const size_t *want, size_t n, int64_t score) {
+    struct fzt_fuzzy f = fzt_fuzzy_match(str_from(text), str_from(query));
+    bool ok = f.found && f.score == score && f.indices.len == n;
+    for (size_t i = 0; ok && i < n; i++) ok = f.indices.items[i] == want[i];
+    fzt_fuzzy_drop(&f);
+    return ok;
+}
+
+// Case from ix/uniseg: every script with case, not only Latin, Greek and Cyrillic.
+static void matches_other_scripts(void) {
+    CHECK(score_of("ΑΘΗΝΑ", "αθη") == score_of("αθηνα", "αθη"));
+    CHECK(score_of("αθηνα", "ΑΘΗ") == score_of("αθηνα", "αθη"));
+    CHECK(score_of("Привет мир", "ПРИВ") == 9 + 2);
+    CHECK(score_of("Привет мир", "мир") > 0);
+    // Armenian, Georgian Mtavruli and Cherokee, which fzt's own table left alone.
+    CHECK(score_of("ԵՐԵՎԱՆ", "երեվ") == score_of("երեվան", "երեվ"));
+    CHECK(score_of("ᲗᲑᲘᲚᲘᲡᲘ", "თბი") == score_of("თბილისი", "თბი"));
+    CHECK(score_of("ᏣᎳᎩ", "ꮳꮃꭹ") == score_of("ꮳꮃꭹ", "ꮳꮃꭹ"));
+    // A capital sigma lowers to σ one character at a time, at a word's end too.
+    CHECK(score_of("ΟΔΟΣ", "οδοσ") == score_of("οδοσ", "οδοσ"));
+    CHECK(score_of("ΟΔΟΣ", "οδος") == -1);
+    // ß lowers to itself; ẞ lowers to ß.
+    CHECK(score_of("STRAẞE", "straße") == score_of("straße", "straße"));
+    CHECK(score_of("Straße", "strasse") == -1);
+}
+
+// İ lowers to two characters (i and U+0307): the highlights stay on the text's own characters,
+// and the score is the one a plain i gets.
+static void one_to_many_keeps_positions(void) {
+    static const size_t first_three[] = {0, 1, 2};
+    CHECK(indices_are("İstanbul", "ist", first_three, 3, 9));
+    CHECK(indices_are("istanbul", "ist", first_three, 3, 9));
+    CHECK(indices_are("İstanbul", "İST", first_three, 3, 9));
+    static const size_t after[] = {3, 4};
+    CHECK(indices_are("xİİab", "ab", after, 2, 3));
+    static const size_t across[] = {1, 2, 3};
+    CHECK(indices_are("xİİab", "iia", across, 3, 5));
+    // Multi-byte characters before a match leave its positions as characters, not bytes.
+    static const size_t nic[] = {1, 2, 3};
+    CHECK(indices_are("ÜNÏCODE", "nïc", nic, 3, 5));
+    static const size_t mir[] = {7, 8, 9};
+    CHECK(indices_are("Привет МИР", "мир", mir, 3, 8));
+}
+
+static void folds_as_go_equal_fold(void) {
+    CHECK(fzt_equal_fold(STR("Привет"), STR("пРИВЕТ")));
+    CHECK(fzt_equal_fold(STR("ԵՐԵՎԱՆ"), STR("երեվան")));
+    CHECK(fzt_equal_fold(STR("ß"), STR("ẞ")));
+    CHECK(fzt_equal_fold(STR("\u212a"), STR("k")));
+    CHECK(fzt_equal_fold(STR("ſ"), STR("S")));
+    CHECK(fzt_equal_fold(STR("σ"), STR("ς")));
+    CHECK(fzt_equal_fold(STR("Σ"), STR("ς")));
+    // Character by character: ß is not ss, though its upper case is SS.
+    CHECK(!fzt_equal_fold(STR("ß"), STR("ss")));
+    CHECK(!fzt_equal_fold(STR("STRASSE"), STR("straße")));
+    CHECK(!fzt_equal_fold(STR("ab"), STR("abc")));
+    CHECK(!fzt_equal_fold(STR("a"), STR("b")));
+    // A cut character is U+FFFD on both sides, as Go reads it.
+    CHECK(fzt_equal_fold(STR("\xc3"), STR("\xc3")));
+    CHECK(!fzt_equal_fold(STR("\xc3"), STR("a")));
+    bool quick = false;
+    CHECK(fzt_parse_quick(STR(" TRUE "), &quick) && quick);
+    CHECK(fzt_parse_quick(STR("No"), &quick) && !quick);
+    CHECK(!fzt_parse_quick(STR("maybe"), &quick));
+}
+
 static void name_outranks_description(void) {
     struct fzt_score a = {.name = 1};
     struct fzt_score b = {.desc = 50, .ancestor = 50};
@@ -286,6 +353,9 @@ static void split_path_both(void) {
 int main(void) {
     size_t live = alloc_live();
     scores_as_documented();
+    matches_other_scripts();
+    one_to_many_keeps_positions();
+    folds_as_go_equal_fold();
     name_outranks_description();
     widths_as_uniseg_measures_them();
     clusters_keep_joined_emoji_whole();
