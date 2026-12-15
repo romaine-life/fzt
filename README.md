@@ -37,7 +37,7 @@ fzt_host_drop(&h);
 ```
 
 `FZT_VERSION` above stands for the caller's own build stamp: the `:` palette's `version` row names
-the version the caller hands in (Ammon's `--stamp`). fzt doesn't read it from git.
+the version the caller hands in (a release's stamp). fzt doesn't read it from git.
 
 | Part | What it gives |
 | --- | --- |
@@ -109,11 +109,9 @@ Where the C differs from the Rust:
 
 ## Build and test
 
-With Ammon and its pinned toolchain (romaine-life/ammon), beside checkouts of what `uses` names,
-what they use in turn (ix/pcre2-world, through ix/logline), and ix/ix's C branch (c-ixexe), whose
-`release/outside.pin` pins libyaml and the others' outside code:
+In an ix/ix checkout (its ix.md, §8.1), naming this one's folder:
 
-    ammon . --name fzt --outside <ix/ix>/release/outside.pin --with ix/base=<ix/base> --with ix/decl=<ix/decl> --with ix/logline=<ix/logline> --with ix/pcre2-world=<ix/pcre2-world> --with ix/platform=<ix/platform> --with ix/tui=<ix/tui> --with ix/uniseg=<ix/uniseg>
+    bootstrap test ix/fzt=<this checkout>
 
 The tests run under ASan and UBSan, and a test that leaks fails.
 

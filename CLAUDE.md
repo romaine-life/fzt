@@ -20,12 +20,10 @@ host session and `src/terminal.c` the terminal loop. `include/fzt.h` is the whol
 
 ## Building
 
-With Ammon and its pinned toolchain, beside checkouts of what `uses` names, what they use in turn
-(ix/pcre2-world, through ix/logline), and ix/ix's C branch (c-ixexe), whose `release/outside.pin`
-pins libyaml and the others' outside code:
+In an ix/ix checkout (its ix.md, §8.1), naming this one's folder:
 
 ```sh
-ammon . --name fzt --outside <ix/ix>/release/outside.pin --with ix/base=<ix/base> --with ix/decl=<ix/decl> --with ix/logline=<ix/logline> --with ix/pcre2-world=<ix/pcre2-world> --with ix/platform=<ix/platform> --with ix/tui=<ix/tui> --with ix/uniseg=<ix/uniseg>
+bootstrap test ix/fzt=<this checkout>
 ```
 
 The tests (`test/`, the Rust's tests ported) run under ASan and UBSan, and a test that leaks fails.
