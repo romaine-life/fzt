@@ -1263,9 +1263,14 @@ STATUS static enum status session_loop(struct screen_io *io, struct platform_que
             if (!timed || esc < wait) wait = esc;
             timed = true;
         }
+        // The menu's stopping spot for a move, in the world's process: the pane is read on another thread,
+        // so this wait says so itself (language.h).
+        struct lang_world *world = lang_world_current();
+        if (world != nullptr) lang_world_idle(world);
         struct ev e;
         if (timed) {
             enum platform_recv got = platform_queue_recv_ms(q, &e, wait);
+            if (world != nullptr) lang_world_awake(world, got == platform_recv_got);
             if (got == platform_recv_closed) break;
             if (got == platform_recv_timeout) {
                 if (parser.esc_deadline != 0 && parser.esc_deadline <= platform_timer_ms()) {
@@ -1274,8 +1279,10 @@ STATUS static enum status session_loop(struct screen_io *io, struct platform_que
                 }
                 continue;
             }
-        } else if (!platform_queue_recv(q, &e)) {
-            break;
+        } else {
+            bool got = platform_queue_recv(q, &e);
+            if (world != nullptr) lang_world_awake(world, got);
+            if (!got) break;
         }
         switch (e.kind) {
         case ev_bytes:
