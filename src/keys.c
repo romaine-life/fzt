@@ -166,7 +166,7 @@ static str drop_last_rune(str s) {
     size_t last = 0;
     while (at < s.len) {
         last = at;
-        (void)fzt_utf8_next(s, &at);
+        (void)utf8_next(s, &at);
     }
     return str_slice(s, 0, last);
 }
@@ -409,7 +409,7 @@ static bool unified_effect(struct effect e, const struct fzt_state *s, const str
             const struct fzt_item *item = fzt_row_item(ctx, *cur);
             if (item->fields.len > 0) {
                 str name = fzt_str(&item->fields.items[0]);
-                if (fzt_rune_count(name) > 1) {
+                if (utf8_count(name) > 1) {
                     return effect_named(e, "type again", "Go back to typing, from ", drop_last_rune(name), "");
                 }
             }

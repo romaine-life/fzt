@@ -43,9 +43,9 @@ struct fzt_fuzzy fzt_fuzzy_match(str text, str query) {
     struct fzt_runes q = {0};
     for (size_t at = 0; at < query.len;) {
         size_t start = at;
-        (void)fzt_utf8_next(query, &at);
+        (void)utf8_next(query, &at);
         str l = fzt_case_of(&low, str_slice(query, start, at - start), false);
-        for (size_t k = 0; k < l.len;) *FZT_PUSH(&q) = fzt_utf8_next(l, &k);
+        for (size_t k = 0; k < l.len;) *FZT_PUSH(&q) = utf8_next(l, &k);
     }
     size_t qi = 0;
     int64_t last = -1;
@@ -53,11 +53,11 @@ struct fzt_fuzzy fzt_fuzzy_match(str text, str query) {
     size_t i = 0;
     for (size_t at = 0; at < text.len && qi < q.len; i++) {
         size_t start = at;
-        uint32_t orig = fzt_utf8_next(text, &at);
+        uint32_t orig = utf8_next(text, &at);
         str l = fzt_case_of(&low, str_slice(text, start, at - start), false);
         bool matched = false;
         for (size_t k = 0; k < l.len && qi < q.len;) {
-            if (runes_match(fzt_utf8_next(l, &k), q.items[qi])) {
+            if (runes_match(utf8_next(l, &k), q.items[qi])) {
                 matched = true;
                 qi++;
             }

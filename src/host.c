@@ -195,7 +195,7 @@ STATUS static enum status engine_key(const struct fzt_key_event *ev, enum fzt_ke
     if (str_eq(k, STR("char"))) {
         str c = fzt_str(&ev->ch);
         size_t at = 0;
-        uint32_t r = c.len > 0 ? fzt_utf8_next(c, &at) : 0;
+        uint32_t r = c.len > 0 ? utf8_next(c, &at) : 0;
         if (c.len == 0 || at != c.len) {
             struct buf q = {0};
             fzt_quote(&q, c);
@@ -246,7 +246,7 @@ void fzt_host_prompt(struct fzt_host *h, const struct fzt_host_prompt *p, struct
     str icon = fzt_str(&p->icon);
     size_t at = 0;
     bool has_icon = icon.len > 0;
-    uint32_t first = has_icon ? fzt_utf8_next(icon, &at) : 0;
+    uint32_t first = has_icon ? utf8_next(icon, &at) : 0;
     fzt_enter_prompt_mode(&h->view.state, fzt_str(&p->mode), fzt_str(&p->action), has_icon, first,
                           fzt_str(&p->placeholder));
     render(h);

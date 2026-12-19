@@ -87,7 +87,8 @@ void fzt_runes_insert(struct fzt_runes *r, size_t at, uint32_t c);
 void fzt_runes_remove(struct fzt_runes *r, size_t at, size_t count);
 void fzt_runes_copy(struct fzt_runes *to, const struct fzt_runes *from);
 
-// The next character of s at *at, moving past it; an invalid byte is U+FFFD, one byte long.
+// ix/base's utf8_next and utf8_count, under these names for the repos that call them: the next
+// character of s at *at, moving past it (an invalid byte is U+FFFD, one byte long).
 uint32_t fzt_utf8_next(str s, size_t *at);
 // How many characters s holds.
 size_t fzt_rune_count(str s);

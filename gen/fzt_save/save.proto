@@ -1,0 +1,15 @@
+// fzt's save (ix/save): what the menu keeps across a restart.
+syntax = "proto3";
+
+package fzt;
+
+// When the menu service was last asked for a newer menu, for one config folder (Go:
+// .last-sync-check in it).
+message SyncCheck {
+  string config_dir = 1;
+  int64 checked_at = 2; // unix seconds
+}
+
+message Save {
+  repeated SyncCheck sync_checks = 1;
+}

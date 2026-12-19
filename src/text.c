@@ -64,25 +64,7 @@ void fzt_add_byte(struct buf *b, char c) {
 
 void fzt_add_rune(struct buf *b, uint32_t r) {
     ready(b);
-    char u[4];
-    size_t n = 0;
-    if (r > 0x10ffff || (r >= 0xd800 && r <= 0xdfff)) r = 0xfffd;
-    if (r < 0x80) {
-        u[n++] = (char)r;
-    } else if (r < 0x800) {
-        u[n++] = (char)(0xc0U | (r >> 6U));
-        u[n++] = (char)(0x80U | (r & 0x3fU));
-    } else if (r < 0x10000) {
-        u[n++] = (char)(0xe0U | (r >> 12U));
-        u[n++] = (char)(0x80U | ((r >> 6U) & 0x3fU));
-        u[n++] = (char)(0x80U | (r & 0x3fU));
-    } else {
-        u[n++] = (char)(0xf0U | (r >> 18U));
-        u[n++] = (char)(0x80U | ((r >> 12U) & 0x3fU));
-        u[n++] = (char)(0x80U | ((r >> 6U) & 0x3fU));
-        u[n++] = (char)(0x80U | (r & 0x3fU));
-    }
-    buf_put(b, (str){u, n});
+    utf8_encode(b, r);
 }
 
 void fzt_addf(struct buf *b, const char *format, ...) {
@@ -139,7 +121,7 @@ void fzt_strings_join(struct buf *out, const struct fzt_strings *list, str sep) 
 
 void fzt_runes_set(struct fzt_runes *r, str s) {
     r->len = 0;
-    for (size_t at = 0; at < s.len;) *FZT_PUSH(r) = fzt_utf8_next(s, &at);
+    for (size_t at = 0; at < s.len;) *FZT_PUSH(r) = utf8_next(s, &at);
 }
 
 void fzt_runes_text(const struct fzt_runes *r, struct buf *out) {
@@ -169,41 +151,13 @@ void fzt_runes_copy(struct fzt_runes *to, const struct fzt_runes *from) {
 
 // --- Go's string rules
 
+// ix/base's, under the names other repos call (fzt-automate, fzt-terminal).
 uint32_t fzt_utf8_next(str s, size_t *at) {
-    const unsigned char *p = (const unsigned char *)s.ptr;
-    size_t i = *at;
-    size_t left = s.len - i;
-    uint32_t c = p[i];
-    if (c < 0x80) {
-        *at = i + 1;
-        return c;
-    }
-    size_t n = c >= 0xf0 ? 4 : c >= 0xe0 ? 3 : c >= 0xc2 ? 2 : 0;
-    if (n == 0 || c > 0xf4 || left < n) {
-        *at = i + 1;
-        return 0xfffd;
-    }
-    uint32_t r = c & (0x7fU >> n);
-    for (size_t k = 1; k < n; k++) {
-        if ((p[i + k] & 0xc0U) != 0x80U) {
-            *at = i + 1;
-            return 0xfffd;
-        }
-        r = (r << 6U) | (p[i + k] & 0x3fU);
-    }
-    // Overlong forms, surrogates and runes past U+10FFFF are invalid.
-    if ((n == 3 && r < 0x800) || (n == 4 && (r < 0x10000 || r > 0x10ffff)) || (r >= 0xd800 && r <= 0xdfff)) {
-        *at = i + 1;
-        return 0xfffd;
-    }
-    *at = i + n;
-    return r;
+    return utf8_next(s, at);
 }
 
 size_t fzt_rune_count(str s) {
-    size_t n = 0;
-    for (size_t at = 0; at < s.len; n++) (void)fzt_utf8_next(s, &at);
-    return n;
+    return utf8_count(s);
 }
 
 bool fzt_is_space(uint32_t r) {
@@ -221,14 +175,14 @@ void fzt_fields(str s, struct fzt_strings *out) {
     while (at < s.len) {
         size_t start = at;
         size_t probe = at;
-        if (fzt_is_space(fzt_utf8_next(s, &probe))) {
+        if (fzt_is_space(utf8_next(s, &probe))) {
             at = probe;
             continue;
         }
         size_t end = start;
         while (end < s.len) {
             probe = end;
-            if (fzt_is_space(fzt_utf8_next(s, &probe))) break;
+            if (fzt_is_space(utf8_next(s, &probe))) break;
             end = probe;
         }
         fzt_strings_push(out, str_slice(s, start, end - start));
@@ -238,7 +192,7 @@ void fzt_fields(str s, struct fzt_strings *out) {
 
 str fzt_case_of(struct buf *scratch, str c, bool upper) {
     size_t at = 0;
-    uint32_t r = fzt_utf8_next(c, &at);
+    uint32_t r = utf8_next(c, &at);
     buf_clear(scratch);
     if (at != c.len || (r == 0xfffd && at == 1)) {
         // Not one valid character: an invalid byte reads as U+FFFD.
@@ -265,8 +219,8 @@ bool fzt_equal_fold(str s, str t) {
     while (equal && i < s.len && j < t.len) {
         size_t si = i;
         size_t tj = j;
-        uint32_t a = fzt_utf8_next(s, &i);
-        uint32_t b = fzt_utf8_next(t, &j);
+        uint32_t a = utf8_next(s, &i);
+        uint32_t b = utf8_next(t, &j);
         if (a == b) continue;
         str ca = str_slice(s, si, i - si);
         str cb = str_slice(t, tj, j - tj);
@@ -290,16 +244,13 @@ static bool is_print(uint32_t r) {
 }
 
 void fzt_quote(struct buf *out, str s) {
-    static const char hex[] = "0123456789abcdef";
     fzt_add_byte(out, '"');
     for (size_t at = 0; at < s.len;) {
         size_t before = at;
-        uint32_t r = fzt_utf8_next(s, &at);
+        uint32_t r = utf8_next(s, &at);
         if (r == 0xfffd && at - before == 1) {
-            unsigned char c = (unsigned char)s.ptr[before];
             fzt_add(out, STR("\\x"));
-            fzt_add_byte(out, hex[c >> 4U]);
-            fzt_add_byte(out, hex[c & 15U]);
+            hex_encode(out, str_slice(s, before, 1));
             continue;
         }
         if (r == '"' || r == '\\') {
@@ -323,8 +274,8 @@ void fzt_quote(struct buf *out, str s) {
         }
         if (r < ' ' || r == 0x7f) {
             fzt_add(out, STR("\\x"));
-            fzt_add_byte(out, hex[r >> 4U]);
-            fzt_add_byte(out, hex[r & 15U]);
+            char c = (char)r;
+            hex_encode(out, (str){&c, 1});
         } else if (r < 0x10000) {
             fzt_addf(out, "\\u%04x", (unsigned)r);
         } else {
@@ -338,12 +289,12 @@ str fzt_trim_space(str s) {
     size_t start = 0;
     while (start < s.len) {
         size_t at = start;
-        if (!fzt_is_space(fzt_utf8_next(s, &at))) break;
+        if (!fzt_is_space(utf8_next(s, &at))) break;
         start = at;
     }
     size_t end = start;
     for (size_t at = start; at < s.len;) {
-        if (!fzt_is_space(fzt_utf8_next(s, &at))) end = at;
+        if (!fzt_is_space(utf8_next(s, &at))) end = at;
     }
     return str_slice(s, start, end - start);
 }
@@ -354,7 +305,7 @@ void fzt_byte_slice(struct buf *out, str s, size_t from, size_t to) {
     str part = str_slice(s, from, to - from);
     for (size_t at = 0; at < part.len;) {
         size_t before = at;
-        uint32_t r = fzt_utf8_next(part, &at);
+        uint32_t r = utf8_next(part, &at);
         if (r == 0xfffd && at - before == 1) {
             fzt_add(out, STR("\xef\xbf\xbd"));
         } else {

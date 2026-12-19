@@ -60,7 +60,7 @@ bool fzt_name_ghost(const struct fzt_context *ctx, str query, struct buf *out) {
     size_t at = 0;
     size_t runes = 0;
     while (runes < ctx->query.len && at < name.len) {
-        (void)fzt_utf8_next(name, &at);
+        (void)utf8_next(name, &at);
         runes++;
     }
     if (runes < ctx->query.len || at == name.len || !fzt_equal_fold(str_slice(name, 0, at), query)) return false;

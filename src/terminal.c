@@ -641,11 +641,6 @@ static void pending_input(const struct fzt_state *s, struct buf *out) {
 
 // ---- the background check for a newer menu
 
-static void sync_file(const struct fzt_config *cfg, struct buf *out) {
-    fzt_set(out, STR(""));
-    platform_path_join(out, fzt_str(&cfg->config_dir), STR(".last-sync-check"));
-}
-
 struct sync_job {
     const struct fzt_frontend *frontend;
     struct buf dir;
@@ -708,29 +703,12 @@ static void threads_join(struct threads *t) {
 }
 
 // Go: initSyncCheck. With a config folder and an app that can check, the next check's time comes
-// from .last-sync-check, and a check that is due runs on a thread of its own, its answer posted
-// back to the menu.
+// from the last one kept in fzt's save (synced.c), and a check that is due runs on a thread of its
+// own, its answer posted back to the menu.
 static void init_sync_check(struct fzt_state *s, const struct fzt_config *cfg, struct platform_queue *q,
                             struct threads *threads) {
     if (cfg->config_dir.len == 0 || cfg->frontend == nullptr || cfg->frontend->check_menu_stale == nullptr) return;
-    struct buf file = {0}, text = {0};
-    sync_file(cfg, &file);
-    fzt_add(&text, STR(""));
-    int64_t last = 0;
-    struct error err;
-    if (platform_file_read(fzt_str(&file), &text, &err) == status_ok) {
-        str t = fzt_trim_space(fzt_str(&text));
-        bool neg = t.len > 0 && t.ptr[0] == '-';
-        int64_t v = 0;
-        bool ok = t.len > (neg ? 1U : 0U);
-        for (size_t i = neg ? 1 : 0; i < t.len && ok; i++) {
-            if (t.ptr[i] < '0' || t.ptr[i] > '9' || ckd_mul(&v, v, 10) || ckd_add(&v, v, t.ptr[i] - '0')) ok = false;
-        }
-        if (ok) last = neg ? -v : v;
-    }
-    fzt_text_drop(&file);
-    fzt_text_drop(&text);
-    s->sync_next_check = last + SYNC_INTERVAL;
+    s->sync_next_check = fzt_sync_checked(fzt_str(&cfg->config_dir)) + SYNC_INTERVAL;
     if (fzt_now_ms() / 1000 < s->sync_next_check) return;
     struct sync_job *job = ALLOC(alloc_heap(), struct sync_job, 1);
     *job = (struct sync_job){.frontend = cfg->frontend, .queue = platform_queue_ref(q), .id = threads->next_id++};
@@ -783,14 +761,7 @@ static void apply_sync_check(struct fzt_state *s, const struct fzt_config *cfg, 
     }
     if (e->stale) fzt_set(&s->sync_icon, STR(SYNC_ICON));
     int64_t now = fzt_now_ms() / 1000;
-    struct buf file = {0}, text = {0};
-    sync_file(cfg, &file);
-    fzt_add(&text, STR(""));
-    buf_format(&text, "%lld", (long long)now);
-    struct error err;
-    (void)platform_file_write(fzt_str(&file), fzt_str(&text), &err);
-    fzt_text_drop(&file);
-    fzt_text_drop(&text);
+    fzt_sync_record(fzt_str(&cfg->config_dir), now);
     s->sync_next_check = now + SYNC_INTERVAL;
 }
 
@@ -957,7 +928,7 @@ static void event_inputs(const struct tui_event *e, struct fzt_terminal_inputs *
         size_t at = 0;
         while (at < text.len) {
             *FZT_PUSH(out) = (struct fzt_terminal_input){
-                .kind = fzt_terminal_input_key, .key = paste_key(fzt_utf8_next(text, &at))};
+                .kind = fzt_terminal_input_key, .key = paste_key(utf8_next(text, &at))};
         }
         return;
     }

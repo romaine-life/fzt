@@ -6,6 +6,8 @@ ix/language
 # ix/platform's header includes ix/logline's, so fzt reads it too.
 ix/logline
 ix/platform
+# fzt's save (gen/fzt_save/): when the menu service was last asked for a newer menu.
+ix/save
 ix/tui
 ix/uniseg
 # Outside code, by its name on the world's list (ix/ix release/outside.pin).

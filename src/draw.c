@@ -36,34 +36,11 @@ static struct fzt_style on(struct fzt_style st, fzt_color c) {
     return st;
 }
 
-// The UTF-8 of r in out, and its length.
-static size_t encode(uint32_t r, char out[4]) {
-    if (r < 0x80U) {
-        out[0] = (char)r;
-        return 1;
-    }
-    if (r < 0x800U) {
-        out[0] = (char)(0xC0U | (r >> 6U));
-        out[1] = (char)(0x80U | (r & 0x3FU));
-        return 2;
-    }
-    if (r < 0x10000U) {
-        out[0] = (char)(0xE0U | (r >> 12U));
-        out[1] = (char)(0x80U | ((r >> 6U) & 0x3FU));
-        out[2] = (char)(0x80U | (r & 0x3FU));
-        return 3;
-    }
-    out[0] = (char)(0xF0U | (r >> 18U));
-    out[1] = (char)(0x80U | ((r >> 12U) & 0x3FU));
-    out[2] = (char)(0x80U | ((r >> 6U) & 0x3FU));
-    out[3] = (char)(0x80U | (r & 0x3FU));
-    return 4;
-}
-
 static void put(struct fzt_canvas *c, int64_t x, int64_t y, uint32_t ch, struct fzt_style style) {
-    char b[4];
-    size_t n = encode(ch, b);
-    c->set_content(c->self, x, y, (str){b, n}, style);
+    struct buf b = {0};
+    fzt_add_rune(&b, ch);
+    c->set_content(c->self, x, y, fzt_str(&b), style);
+    fzt_text_drop(&b);
 }
 
 int64_t fzt_draw_clusters(struct fzt_canvas *c, int64_t x, int64_t y, str text, int64_t max_w, fzt_style_at style,
@@ -77,7 +54,7 @@ int64_t fzt_draw_clusters(struct fzt_canvas *c, int64_t x, int64_t y, str text, 
         if (col + w > max_w) break;
         c->set_content(c->self, x + col, y, cl.cluster, style(data, i));
         col += w;
-        i += fzt_rune_count(cl.cluster);
+        i += utf8_count(cl.cluster);
         text = cl.rest;
         state = cl.state;
     }
@@ -112,7 +89,7 @@ static size_t query_start(const struct fzt_runes *query, size_t cursor, int64_t 
         runes_range(query, start, cursor, &ahead);
         if (width_of(fzt_str(&ahead)) < w || rest.len == 0) break;
         struct uniseg_cluster cl = uniseg_first_grapheme_cluster(rest, state);
-        start += fzt_rune_count(cl.cluster);
+        start += utf8_count(cl.cluster);
         rest = cl.rest;
         state = cl.state;
     }
@@ -243,11 +220,11 @@ static void scoped_path(const struct fzt_context *ctx, int64_t max_w, struct buf
     char sep = fzt_is_windows() ? '\\' : '/';
     if (path.len == 0 || path.ptr[path.len - 1] != sep) fzt_add_byte(&path, sep);
     str p = fzt_str(&path);
-    int64_t chars = (int64_t)fzt_rune_count(p);
+    int64_t chars = (int64_t)utf8_count(p);
     if (max_w > 1 && chars > max_w) {
         // The last max_w - 1 characters after an ellipsis.
         size_t at = 0;
-        for (int64_t skip = chars - (max_w - 1); skip > 0; skip--) (void)fzt_utf8_next(p, &at);
+        for (int64_t skip = chars - (max_w - 1); skip > 0; skip--) (void)utf8_next(p, &at);
         fzt_add(out, STR("…"));
         fzt_add(out, str_slice(p, at, p.len - at));
     } else {
@@ -293,9 +270,9 @@ static void draw_panel(struct fzt_canvas *c, const struct fzt_panel *p, int64_t 
         fzt_set(&text, line);
         if (p->clipped && i == FZT_PANEL_LINES - 1) {
             int64_t keep = width - 2 > 0 ? width - 2 : 0;
-            if ((int64_t)fzt_rune_count(line) > width - 2) {
+            if ((int64_t)utf8_count(line) > width - 2) {
                 size_t at = 0;
-                for (int64_t k = 0; k < keep; k++) (void)fzt_utf8_next(line, &at);
+                for (int64_t k = 0; k < keep; k++) (void)utf8_next(line, &at);
                 fzt_set(&text, str_slice(line, 0, at));
             }
             fzt_add(&text, STR(" …"));
@@ -734,7 +711,7 @@ static bool is_private_use(uint32_t r) {
 static int64_t title_cell(struct uniseg_cluster cl) {
     int64_t cells = cl.width > 1 ? (int64_t)cl.width : 1;
     size_t at = 0;
-    uint32_t r = fzt_utf8_next(cl.cluster, &at);
+    uint32_t r = utf8_next(cl.cluster, &at);
     if (at == cl.cluster.len && is_private_use(r)) cells = 2;
     return cells;
 }
@@ -792,14 +769,14 @@ void fzt_draw_border_top_with_title(struct fzt_canvas *c, int64_t w, int64_t y, 
     }
 
     if (sync_icon.len > 0) {
-        int64_t n = (int64_t)fzt_rune_count(sync_icon);
+        int64_t n = (int64_t)utf8_count(sync_icon);
         int64_t i_start = w - n - 3;
         if (i_start > 2) {
             struct fzt_style i_style = str_eq(sync_icon, STR(FZT_SYNC_FAILED_ICON)) ? fg_style(FZT_SYNC_FAILED_FG)
                                                                                      : fg_style(FZT_SYNC_ICON_FG);
             put(c, i_start, y, ' ', border_style);
             size_t at = 0;
-            for (int64_t i = 0; at < sync_icon.len; i++) put(c, i_start + 1 + i, y, fzt_utf8_next(sync_icon, &at), i_style);
+            for (int64_t i = 0; at < sync_icon.len; i++) put(c, i_start + 1 + i, y, utf8_next(sync_icon, &at), i_style);
             put(c, i_start + 1 + n, y, ' ', border_style);
         }
     }

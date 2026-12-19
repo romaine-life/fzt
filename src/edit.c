@@ -235,7 +235,7 @@ void fzt_parse_tags(str s, struct fzt_strings *out) {
         size_t here = at;
         bool sep = true;
         if (at < s.len) {
-            uint32_t c = fzt_utf8_next(s, &at);
+            uint32_t c = utf8_next(s, &at);
             sep = c == ',' || fzt_is_space(c);
         } else {
             at++;

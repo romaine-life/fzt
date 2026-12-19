@@ -7,7 +7,7 @@ static void split(str s, str sep, struct fzt_strings *out) {
     if (sep.len == 0) {
         for (size_t at = 0; at < s.len;) {
             size_t before = at;
-            (void)fzt_utf8_next(s, &at);
+            (void)utf8_next(s, &at);
             fzt_strings_push(out, str_slice(s, before, at - before));
         }
         return;
@@ -44,7 +44,7 @@ static void parse_line(str line, str delimiter, bool tiered, bool ansi, struct f
         uint64_t d = 0; // wrapping, as the Rust's
         str first = fzt_str(&clean.items[0]);
         for (size_t at = 0; at < first.len;) {
-            uint32_t c = fzt_utf8_next(first, &at);
+            uint32_t c = utf8_next(first, &at);
             if (c >= '0' && c <= '9') d = d * 10U + (c - '0');
         }
         depth = (int64_t)d;

@@ -9,6 +9,10 @@
 #include <tui_native.h>
 #include <uniseg.h>
 
+#include "base/codec.h"
+#include "base/dates.h"
+#include "base/utf8.h"
+
 // Stable sort of n elements of size bytes by less (a merge sort: the Rust's sort_by is stable).
 void fzt_stable_sort(void *items, size_t n, size_t size, bool (*less)(const void *a, const void *b, void *ctx),
                      void *ctx);
@@ -25,6 +29,12 @@ struct fzt_rgb fzt_xterm_rgb(uint8_t n);
 void fzt_format_float(struct buf *out, double f);
 // A decimal float, all of s or nothing (number.c).
 bool fzt_parse_decimal(str s, double *f);
+
+// When the menu service was last asked about config_dir's menu, in unix seconds, from fzt's save:
+// 0 when never, or when the save can't be had (synced.c).
+int64_t fzt_sync_checked(str config_dir);
+// Keeps at as that time; nothing when the save can't be had.
+void fzt_sync_record(str config_dir, int64_t at);
 
 // The `/` pop-up's half of key handling (keys.c).
 bool fzt_opens_key_popup(const struct fzt_state *s, enum fzt_key key, uint32_t ch);
