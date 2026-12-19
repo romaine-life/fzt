@@ -11,6 +11,7 @@
 
 #include "base/codec.h"
 #include "base/dates.h"
+#include "base/utf16.h"
 #include "base/utf8.h"
 
 // Stable sort of n elements of size bytes by less (a merge sort: the Rust's sort_by is stable).

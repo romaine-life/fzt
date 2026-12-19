@@ -276,7 +276,7 @@ struct fzt_result fzt_handle_prompt_mode_key(struct fzt_state *s, enum fzt_key k
     case fzt_key_enter: {
         struct buf text = {0};
         fzt_runes_text(&s->prompt_query, &text);
-        struct buf query = fzt_text(fzt_trim_space(fzt_str(&text)));
+        struct buf query = fzt_text(utf8_trim_space(fzt_str(&text)));
         struct buf action = fzt_text(fzt_str(&s->prompt_action));
         fzt_exit_prompt_mode(s);
         struct fzt_result res = fzt_none();

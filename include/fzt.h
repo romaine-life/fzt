@@ -92,7 +92,7 @@ void fzt_runes_copy(struct fzt_runes *to, const struct fzt_runes *from);
 uint32_t fzt_utf8_next(str s, size_t *at);
 // How many characters s holds.
 size_t fzt_rune_count(str s);
-// Go's unicode.IsSpace.
+// Go's unicode.IsSpace: ix/base's utf8_is_space, under the name other repos call.
 bool fzt_is_space(uint32_t r);
 // Go's strings.Fields: s's words between runs of space.
 void fzt_fields(str s, struct fzt_strings *out);
@@ -100,7 +100,7 @@ void fzt_fields(str s, struct fzt_strings *out);
 bool fzt_equal_fold(str s, str t);
 // Go's strconv.Quote, appended to out.
 void fzt_quote(struct buf *out, str s);
-// s with Go's space trimmed from both ends.
+// s with Go's space trimmed from both ends: ix/base's utf8_trim_space.
 str fzt_trim_space(str s);
 // s's bytes from..to, as text: a cut character becomes U+FFFD (Go's JSON of a cut string).
 void fzt_byte_slice(struct buf *out, str s, size_t from, size_t to);

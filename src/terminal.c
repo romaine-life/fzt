@@ -1325,30 +1325,6 @@ STATUS static enum status session_loop(struct screen_io *io, struct platform_que
 
 // ---- the process's own terminal
 
-// UTF-16 units from a Windows console, as UTF-8; a high surrogate waits for its pair.
-static void utf16_to_utf8(const uint16_t *units, size_t n, uint16_t *high, struct buf *out) {
-    for (size_t i = 0; i < n; i++) {
-        uint32_t u = units[i];
-        if (u >= 0xD800 && u < 0xDC00) {
-            if (*high != 0) fzt_add_rune(out, 0xFFFD);
-            *high = (uint16_t)u;
-            continue;
-        }
-        if (u >= 0xDC00 && u < 0xE000) {
-            if (*high != 0) {
-                fzt_add_rune(out, 0x10000U + (((uint32_t)*high - 0xD800U) << 10U) + (u - 0xDC00U));
-                *high = 0;
-            } else {
-                fzt_add_rune(out, 0xFFFD);
-            }
-            continue;
-        }
-        if (*high != 0) fzt_add_rune(out, 0xFFFD);
-        *high = 0;
-        fzt_add_rune(out, u);
-    }
-}
-
 // Carries what the terminal's reader delivers onto the menu's queue, until the reader's queue
 // closes.
 struct relay {
@@ -1358,7 +1334,7 @@ struct relay {
 
 static void relay_run(void *arg) {
     struct relay *r = arg;
-    uint16_t high = 0;
+    struct utf16_decoder units = {0}; // a high surrogate waits for its pair
     struct platform_term_raw raw;
     while (platform_queue_recv(r->from, &raw)) {
         struct ev e = {0};
@@ -1370,7 +1346,7 @@ static void relay_run(void *arg) {
         case platform_term_utf16:
             e.kind = ev_bytes;
             fzt_add(&e.bytes, STR(""));
-            utf16_to_utf8(raw.data, raw.count, &high, &e.bytes);
+            utf16_decode_units(&units, &e.bytes, raw.data, raw.count);
             break;
         case platform_term_resize:
             e.kind = ev_resize;

@@ -27,7 +27,7 @@ static bool runes_match(uint32_t t, uint32_t q) {
 }
 
 static bool is_word_boundary(uint32_t r) {
-    return fzt_is_space(r) || r == ' ' || r == '/' || r == '-' || r == '_' || r == '>';
+    return utf8_is_space(r) || r == ' ' || r == '/' || r == '-' || r == '_' || r == '>';
 }
 
 // How well query matches text, left to right, both lowered one character at a time by uniseg

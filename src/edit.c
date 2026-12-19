@@ -207,7 +207,7 @@ void fzt_serialize_tree(const struct fzt_context *ctx, struct buf *out) {
 // --- Properties typed into the editor
 
 bool fzt_parse_quick(str v, bool *quick) {
-    str t = fzt_trim_space(v);
+    str t = utf8_trim_space(v);
     struct buf lower = {0};
     buf_init(&lower, alloc_heap());
     uniseg_lowercase(&lower, t);
@@ -236,7 +236,7 @@ void fzt_parse_tags(str s, struct fzt_strings *out) {
         bool sep = true;
         if (at < s.len) {
             uint32_t c = utf8_next(s, &at);
-            sep = c == ',' || fzt_is_space(c);
+            sep = c == ',' || utf8_is_space(c);
         } else {
             at++;
         }

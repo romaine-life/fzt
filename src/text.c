@@ -161,13 +161,7 @@ size_t fzt_rune_count(str s) {
 }
 
 bool fzt_is_space(uint32_t r) {
-    switch (r) {
-    case '\t': case '\n': case '\v': case '\f': case '\r': case ' ': case 0x85: case 0xa0:
-    case 0x1680: case 0x2028: case 0x2029: case 0x202f: case 0x205f: case 0x3000:
-        return true;
-    default:
-        return r >= 0x2000 && r <= 0x200a;
-    }
+    return utf8_is_space(r);
 }
 
 void fzt_fields(str s, struct fzt_strings *out) {
@@ -175,14 +169,14 @@ void fzt_fields(str s, struct fzt_strings *out) {
     while (at < s.len) {
         size_t start = at;
         size_t probe = at;
-        if (fzt_is_space(utf8_next(s, &probe))) {
+        if (utf8_is_space(utf8_next(s, &probe))) {
             at = probe;
             continue;
         }
         size_t end = start;
         while (end < s.len) {
             probe = end;
-            if (fzt_is_space(utf8_next(s, &probe))) break;
+            if (utf8_is_space(utf8_next(s, &probe))) break;
             end = probe;
         }
         fzt_strings_push(out, str_slice(s, start, end - start));
@@ -286,17 +280,7 @@ void fzt_quote(struct buf *out, str s) {
 }
 
 str fzt_trim_space(str s) {
-    size_t start = 0;
-    while (start < s.len) {
-        size_t at = start;
-        if (!fzt_is_space(utf8_next(s, &at))) break;
-        start = at;
-    }
-    size_t end = start;
-    for (size_t at = start; at < s.len;) {
-        if (!fzt_is_space(utf8_next(s, &at))) end = at;
-    }
-    return str_slice(s, start, end - start);
+    return utf8_trim_space(s);
 }
 
 void fzt_byte_slice(struct buf *out, str s, size_t from, size_t to) {
