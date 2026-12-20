@@ -8,6 +8,8 @@ ix/logline
 ix/platform
 # fzt's save (gen/fzt_save/): when the menu service was last asked for a newer menu.
 ix/save
+# tcell's keys, for fzt_key_of_tcell (fzt_tcell.h).
+ix/tcell-types
 ix/tui
 ix/uniseg
 # Outside code, by its name on the world's list (ix/ix release/outside.pin).

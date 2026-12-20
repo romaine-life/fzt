@@ -89,7 +89,8 @@ Where the C differs from the Rust:
 
 ## Pieces
 
-- `include/fzt.h`: the interface.
+- `include/fzt.h`: the interface; `include/fzt_tcell.h`, fzt's key from a tcell key (`src/tcell.c`), for an
+  app that reads its keys as ix/tcell-types' and hands them to a session.
 - `src/`: the library, a file per Rust module (`scorer.c` from `scorer.rs`, `draw.c` from
   `draw.rs`, and so on); `internal.h` is what they share. OS calls go through ix/platform
   (`provider.c`).
@@ -103,7 +104,7 @@ Where the C differs from the Rust:
   served menu driven end to end; and a menu in a native pane on an in-process World whose core is
   the test's, its cells read back from the frames it published).
 - `uses`: what fzt builds with: ix/base, ix/decl, ix/language (a native pane's World),
-  ix/logline (ix/platform's header reads it), ix/platform, ix/tui and ix/uniseg, and libyaml, which the world's list of outside code (ix/ix
+  ix/logline (ix/platform's header reads it), ix/platform, ix/tcell-types, ix/tui and ix/uniseg, and libyaml, which the world's list of outside code (ix/ix
   `release/outside.pin`, kb c-world-outside-code) pins.
 - `prefix`: the prefix every non-static name carries, `fzt_` (and `FZT_` for macros).
 

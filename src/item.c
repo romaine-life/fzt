@@ -86,6 +86,14 @@ struct fzt_item *fzt_items_push(struct fzt_items *list) {
     return FZT_PUSH(list);
 }
 
+void fzt_items_push_command(struct fzt_items *items, str name, str about, str action) {
+    struct fzt_item *it = fzt_items_push(items);
+    it->parent_idx = -1;
+    fzt_strings_push(&it->fields, name);
+    fzt_strings_push(&it->fields, about);
+    fzt_item_set_action(it, STR("command"), action);
+}
+
 void fzt_result_drop(struct fzt_result *r) {
     fzt_text_drop(&r->action);
     fzt_item_drop(&r->item);

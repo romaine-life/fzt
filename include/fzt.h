@@ -306,6 +306,10 @@ void fzt_item_copy(struct fzt_item *to, const struct fzt_item *from);
 void fzt_item_drop(struct fzt_item *it);
 void fzt_items_drop(struct fzt_items *list);
 struct fzt_item *fzt_items_push(struct fzt_items *list);
+// A palette's command, pushed onto items: its name and what it does as its two fields, picked as a
+// "command" action naming action. ozzy-mari-extravaganza and guitar-tabs each carried a copy (ix/checks'
+// twice rule).
+void fzt_items_push_command(struct fzt_items *items, str name, str about, str action);
 
 // --- Scoring --------------------------------------------------------------------------------------
 
