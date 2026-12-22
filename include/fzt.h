@@ -98,7 +98,7 @@ bool fzt_is_space(uint32_t r);
 void fzt_fields(str s, struct fzt_strings *out);
 // Go's strings.EqualFold, on bytes, through uniseg's case one character at a time.
 bool fzt_equal_fold(str s, str t);
-// Go's strconv.Quote, appended to out.
+// Go's strconv.Quote, appended to out: ix/gotext's gotext_quote, under the name other repos call.
 void fzt_quote(struct buf *out, str s);
 // s with Go's space trimmed from both ends: ix/base's utf8_trim_space.
 str fzt_trim_space(str s);

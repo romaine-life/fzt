@@ -14,5 +14,6 @@ ix/save
 ix/tcell-types
 ix/tui
 ix/uniseg
+ix/gotext
 # Outside code, by its name on the world's list (ix/ix release/outside.pin).
 libyaml

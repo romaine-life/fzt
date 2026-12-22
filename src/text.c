@@ -2,6 +2,7 @@
 // results depend on them (IsSpace, strings.Fields, EqualFold, strconv.Quote). Case is ix/uniseg's.
 #include "internal.h"
 
+#include <gotext.h>
 #include <stdarg.h>
 #include <stdckdint.h>
 #include <string.h>
@@ -226,58 +227,7 @@ bool fzt_equal_fold(str s, str t) {
     return equal && i == s.len && j == t.len;
 }
 
-// Go's unicode.IsPrint, near enough for menu text: letters, marks, numbers, punctuation and
-// symbols, and the ASCII space.
-static bool is_print(uint32_t r) {
-    if (r < 0x80) return r >= 0x20 && r < 0x7f;
-    if (r <= 0xa0 || r == 0xad) return false;
-    if ((r >= 0x2000 && r <= 0x200f) || (r >= 0x2028 && r <= 0x202f) || (r >= 0x205f && r <= 0x206f)) return false;
-    if (r == 0x3000 || r == 0xfeff || r == 0x1680 || (r >= 0xfff9 && r <= 0xfffb)) return false;
-    if ((r >= 0xd800 && r <= 0xf8ff) || r >= 0xf0000) return false;
-    return (r & 0xfffeU) != 0xfffeU;
-}
-
-void fzt_quote(struct buf *out, str s) {
-    fzt_add_byte(out, '"');
-    for (size_t at = 0; at < s.len;) {
-        size_t before = at;
-        uint32_t r = utf8_next(s, &at);
-        if (r == 0xfffd && at - before == 1) {
-            fzt_add(out, STR("\\x"));
-            hex_encode(out, str_slice(s, before, 1));
-            continue;
-        }
-        if (r == '"' || r == '\\') {
-            fzt_add_byte(out, '\\');
-            fzt_add_byte(out, (char)r);
-            continue;
-        }
-        if (is_print(r)) {
-            fzt_add_rune(out, r);
-            continue;
-        }
-        switch (r) {
-        case '\a': fzt_add(out, STR("\\a")); continue;
-        case '\b': fzt_add(out, STR("\\b")); continue;
-        case '\f': fzt_add(out, STR("\\f")); continue;
-        case '\n': fzt_add(out, STR("\\n")); continue;
-        case '\r': fzt_add(out, STR("\\r")); continue;
-        case '\t': fzt_add(out, STR("\\t")); continue;
-        case '\v': fzt_add(out, STR("\\v")); continue;
-        default: break;
-        }
-        if (r < ' ' || r == 0x7f) {
-            fzt_add(out, STR("\\x"));
-            char c = (char)r;
-            hex_encode(out, (str){&c, 1});
-        } else if (r < 0x10000) {
-            fzt_addf(out, "\\u%04x", (unsigned)r);
-        } else {
-            fzt_addf(out, "\\U%08x", (unsigned)r);
-        }
-    }
-    fzt_add_byte(out, '"');
-}
+void fzt_quote(struct buf *out, str s) { gotext_quote(s, out); }
 
 str fzt_trim_space(str s) {
     return utf8_trim_space(s);
