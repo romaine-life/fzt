@@ -295,8 +295,8 @@ struct ev {
     bool stale;
     bool failed;
     struct buf reason;
-    // A background thread's one event: the thread that sent it, and for a fill the menu it was
-    // loaded for (the loop's generation then).
+    // A fill's one event: the thread that sent it, and the menu it was loaded for (the loop's
+    // generation then).
     uint64_t thread_id;
     uint64_t generation;
 };
@@ -645,12 +645,11 @@ struct sync_job {
     const struct fzt_frontend *frontend;
     struct buf dir;
     struct platform_queue *queue;
-    uint64_t id;
 };
 
 static void sync_run(void *arg) {
     struct sync_job *job = arg;
-    struct ev e = {.kind = ev_synced, .thread_id = job->id};
+    struct ev e = {.kind = ev_synced};
     struct error err;
     if (job->frontend->check_menu_stale(job->frontend->self, fzt_str(&job->dir), &e.stale, &err) != status_ok) {
         e.failed = true;
@@ -662,7 +661,7 @@ static void sync_run(void *arg) {
     ALLOC_DROP(alloc_heap(), job, 1);
 }
 
-// The threads the loop started. Each sends one event as it ends and is joined when that event is
+// The folder loads the loop started. Each sends one event as it ends and is joined when that event is
 // handled; those still running when the menu ends are joined then.
 struct running {
     uint64_t id;
@@ -704,20 +703,24 @@ static void threads_join(struct threads *t) {
 
 // Go: initSyncCheck. With a config folder and an app that can check, the next check's time comes
 // from the last one kept in fzt's save (synced.c), and a check that is due runs on a thread of its
-// own, its answer posted back to the menu.
-static void init_sync_check(struct fzt_state *s, const struct fzt_config *cfg, struct platform_queue *q,
-                            struct threads *threads) {
+// own, its answer posted back to the menu. The menu doesn't wait for it as it closes: the check may
+// ask another PC that is slow to answer, and what it holds is its own.
+static void init_sync_check(struct fzt_state *s, const struct fzt_config *cfg, struct platform_queue *q) {
     if (cfg->config_dir.len == 0 || cfg->frontend == nullptr || cfg->frontend->check_menu_stale == nullptr) return;
     s->sync_next_check = fzt_sync_checked(fzt_str(&cfg->config_dir)) + SYNC_INTERVAL;
     if (fzt_now_ms() / 1000 < s->sync_next_check) return;
     struct sync_job *job = ALLOC(alloc_heap(), struct sync_job, 1);
-    *job = (struct sync_job){.frontend = cfg->frontend, .queue = platform_queue_ref(q), .id = threads->next_id++};
+    *job = (struct sync_job){.frontend = cfg->frontend, .queue = platform_queue_ref(q)};
     fzt_set(&job->dir, fzt_str(&cfg->config_dir));
-    if (!threads_start(threads, sync_run, job, "fzt sync check", job->id)) {
+    struct platform_thread *thread = nullptr;
+    struct error err;
+    if (platform_thread_start(sync_run, job, 0, "fzt sync check", &thread, &err) != status_ok) {
         platform_queue_unref(job->queue);
         fzt_text_drop(&job->dir);
         ALLOC_DROP(alloc_heap(), job, 1);
+        return;
     }
+    platform_thread_detach(thread);
 }
 
 // How old the menu on screen is: "menu 7h old" (Go: cacheAge).
@@ -1188,7 +1191,7 @@ STATUS static enum status session_loop(struct screen_io *io, struct platform_que
     new_loop_state(&l.s, &l.sc, items, &l.cfg, version);
     fzt_enter_configured_folder(&l.s, &l.cfg, &l.sc);
     struct threads threads = {0};
-    init_sync_check(&l.s, &l.cfg, q, &threads);
+    init_sync_check(&l.s, &l.cfg, q);
     struct painter painter = {0};
     struct parser parser = {0};
     buf_init(&parser.pending, alloc_heap());
@@ -1277,7 +1280,6 @@ STATUS static enum status session_loop(struct screen_io *io, struct platform_que
             }
             break;
         case ev_synced:
-            threads_join_one(&threads, e.thread_id);
             apply_sync_check(&l.s, &l.cfg, &e);
             break;
         case ev_typed:

@@ -1392,4 +1392,24 @@ STATUS enum status fzt_terminal_run_loop_on(struct fzt_served *screen, struct fz
                                             struct fzt_config *cfg, str engine_version,
                                             const struct fzt_terminal_app *app, struct error *err);
 
+// ---- a wait the person can leave
+
+// Work whose answer may be slow, as another PC's is.
+struct fzt_wait {
+    void *self;
+    void (*run)(void *self);
+    // Only when it was left: called on the work's thread once run has returned, as self is the
+    // work's own from then on. Nobody else has self.
+    void (*drop)(void *self);
+};
+
+// Runs w on a thread of its own and waits for it. One that takes longer than a glance has a screen
+// that says title, and there Escape leaves at once: *left is true, and the work goes on unwatched.
+// Otherwise it has run, and self is the caller's as before. Without a terminal to show a screen on,
+// it is waited for to its end.
+void fzt_terminal_wait(str title, str engine_version, const struct fzt_wait *w, bool *left);
+// The same on a served terminal (taken).
+void fzt_terminal_wait_on(struct fzt_served *screen, str title, str engine_version, const struct fzt_wait *w,
+                          bool *left);
+
 #endif

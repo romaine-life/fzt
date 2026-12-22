@@ -6,6 +6,8 @@ ix/language
 # ix/platform's header includes ix/logline's, so fzt reads it too.
 ix/logline
 ix/platform
+# Waiting for a slow answer, which Escape leaves (retry_ready_wait, src/wait.c).
+ix/retry
 # fzt's save (gen/fzt_save/): when the menu service was last asked for a newer menu.
 ix/save
 # tcell's keys, for fzt_key_of_tcell (fzt_tcell.h).
