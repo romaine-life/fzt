@@ -576,8 +576,9 @@ struct fzt_frontend {
     bool (*command_action)(void *self, struct fzt_state *s, str action, const struct fzt_item *item,
                            struct buf *answer);
     // Whether the menu service has a newer menu than the cache in config_dir; may be null for
-    // never. An error's text goes in err.
-    enum status (*check_menu_stale)(void *self, str config_dir, bool *stale, struct error *err);
+    // never. An error's text goes in err, and shows red; what to say with nothing wrong (there is no menu
+    // yet) goes in said, and the next menu asks again.
+    enum status (*check_menu_stale)(void *self, str config_dir, bool *stale, struct buf *said, struct error *err);
 };
 
 // The engine's options.

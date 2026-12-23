@@ -651,7 +651,7 @@ static void sync_run(void *arg) {
     struct sync_job *job = arg;
     struct ev e = {.kind = ev_synced};
     struct error err;
-    if (job->frontend->check_menu_stale(job->frontend->self, fzt_str(&job->dir), &e.stale, &err) != status_ok) {
+    if (job->frontend->check_menu_stale(job->frontend->self, fzt_str(&job->dir), &e.stale, &e.reason, &err) != status_ok) {
         e.failed = true;
         fzt_set(&e.reason, error_text(&err));
     }
@@ -750,7 +750,7 @@ static void cache_age(str config_dir, struct buf *out) {
 
 // The check's answer on the menu (Go: initSyncCheck's goroutine): a newer menu shows its icon and
 // the check is recorded; a failure shows its reason in the title and the red icon, and isn't
-// recorded, so the next menu checks again.
+// recorded, so the next menu checks again. What the app says with nothing wrong isn't either.
 static void apply_sync_check(struct fzt_state *s, const struct fzt_config *cfg, const struct ev *e) {
     if (e->failed) {
         fzt_set(&s->sync_icon, STR(SYNC_FAILED_ICON));
@@ -760,6 +760,10 @@ static void apply_sync_check(struct fzt_state *s, const struct fzt_config *cfg, 
         fzt_add(&title, fzt_str(&e->reason));
         fzt_set_title(s, fzt_str(&title), 2);
         fzt_text_drop(&title);
+        return;
+    }
+    if (e->reason.len > 0) {
+        fzt_set_title(s, fzt_str(&e->reason), 3);
         return;
     }
     if (e->stale) fzt_set(&s->sync_icon, STR(SYNC_ICON));

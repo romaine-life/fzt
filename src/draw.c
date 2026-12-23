@@ -532,7 +532,13 @@ static struct fzt_style row_text_style(const void *data, size_t i) {
 static void draw_row_text(struct fzt_canvas *c, int64_t x, int64_t y, str text, const struct fzt_item *item,
                           size_t field, struct fzt_style base, int64_t max_w) {
     struct row_text t = {base, field < item->styled_fields.len ? &item->styled_fields.items[field] : nullptr};
+    struct buf cut = {0};
+    if (width_of(text) > max_w) {
+        cut_name(text, max_w, &cut);
+        text = fzt_str(&cut);
+    }
     fzt_draw_clusters(c, x, y, text, max_w, row_text_style, &t);
+    fzt_text_drop(&cut);
 }
 
 // Draws one row: its selection mark, indent, icon, name, and description or tags or keycaps (Go:

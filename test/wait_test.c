@@ -38,7 +38,8 @@ static void slow_drop(void *self) {
     platform_queue_unref(over);
 }
 
-STATUS static enum status slow_check(void *self, str config_dir, bool *stale, struct error *err) {
+STATUS static enum status slow_check(void *self, str config_dir, bool *stale, struct buf *said, struct error *err) {
+    (void)said;
     (void)config_dir;
     slow_run(self);
     *stale = false;
