@@ -1302,7 +1302,7 @@ void fzt_live_clone(const struct fzt_live *live, struct fzt_live *out);
 void fzt_live_drop(struct fzt_live *live);
 // Runs call against the menu's state, then redraws.
 void fzt_live_update(const struct fzt_live *live, struct fzt_live_call call);
-// Replaces the menu's items (taken), as a fresh start would, keeping the panel.
+// Replaces the menu's items (taken), as a fresh start would, keeping the panel and what is typed in the search.
 void fzt_live_reload(const struct fzt_live *live, struct fzt_items *items);
 // Replaces the menu with other items under another config (both taken), keeping the panel: one
 // screen for a command's steps. Such a menu is one step of something: Escape clears what was

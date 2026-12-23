@@ -204,6 +204,46 @@ static void a_loop_hands_every_pick_to_the_app(void) {
     fzt_text_drop(&drawn);
 }
 
+// An app whose menu is another one by the time he has typed in it.
+struct renewed {
+    struct fzt_served_input input;
+    struct buf picked;
+};
+
+static void renewed_setup(void *self, struct fzt_live *live) {
+    struct renewed *r = self;
+    struct fzt_items items;
+    menu(&items);
+    fzt_live_reload(live, &items);
+    fzt_served_input(&r->input, STR("\r"));
+}
+
+static void renewed_pick(void *self, struct fzt_terminal_pick *pick, struct fzt_live *live) {
+    struct renewed *r = self;
+    if (pick->has_item) fzt_set(&r->picked, fzt_str(&pick->item.fields.items[0]));
+    fzt_live_close(live);
+}
+
+static void a_reload_keeps_what_he_typed(void) {
+    struct buf drawn = {0};
+    fzt_add(&drawn, STR(""));
+    struct fzt_served screen;
+    struct renewed r = {0};
+    fzt_add(&r.picked, STR(""));
+    fzt_served_open(&screen, &r.input, 40, 10, (struct fzt_served_output){.self = &drawn, .write = collect});
+    fzt_served_input(&r.input, STR("se"));
+    struct fzt_terminal_app app = {&r, renewed_setup, renewed_pick};
+    struct fzt_items items;
+    menu(&items);
+    struct fzt_config cfg = {.tiered = true};
+    struct error err;
+    CHECK(fzt_terminal_run_loop_on(&screen, &items, &cfg, STR("v1"), &app, &err) == status_ok);
+    CHECK(str_eq(fzt_str(&r.picked), STR("search")));
+    fzt_served_input_drop(&r.input);
+    fzt_text_drop(&r.picked);
+    fzt_text_drop(&drawn);
+}
+
 // ---- what a terminal sends, as the engine gets it (the Rust's vt.rs tests, through ix/tui's parser)
 
 // What a terminal sends, written in caret notation: ^[ is Escape (the house keeps escape literals in
@@ -586,6 +626,7 @@ int main(void) {
     a_served_menu_picks_what_is_typed();
     a_served_menu_hung_up_is_cancelled();
     a_loop_hands_every_pick_to_the_app();
+    a_reload_keeps_what_he_typed();
     a_cell_screen_draws_cells_and_takes_typed_keys();
     a_native_pane_draws_the_menus_cells_and_takes_its_keys();
     a_native_pane_ended_cancels_the_menu();

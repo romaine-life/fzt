@@ -990,6 +990,8 @@ struct loop {
     // starts a new generation, and what the last one loads is dropped as it arrives.
     struct fzt_strings loading;
     uint64_t generation;
+    bool searching;  // a search is on at the top, and its folders were loaded for it
+    bool command;    // what the search holds found the command that was run last
 };
 
 static void hook_set(struct fzt_live_hook *slot, struct fzt_live_hook *with) {
@@ -1006,6 +1008,29 @@ static void new_generation(struct loop *l) {
     l->generation++;
     fzt_strings_drop(&l->loading);
     l->loading = (struct fzt_strings){0};
+    l->searching = false;
+}
+
+// The same menu with other items. Keys can be taken between the reload's sending and its turn here, so what they typed
+// in the search stays, and finds its rows among the new ones: an Enter behind it would run whatever came first.
+static void reload(struct loop *l, struct fzt_items *items) {
+    struct fzt_state *s = &l->s;
+    struct fzt_runes query = {0};
+    if (s->contexts.len == 1 && s->prompt_mode.len == 0 && s->edit_mode.len == 0 && !l->command) {
+        fzt_runes_copy(&query, &fzt_top(s)->query);
+    }
+    new_generation(l);
+    renew_state(s, &l->sc, items, &l->cfg, l->version);
+    if (query.len > 0) {
+        struct fzt_context *ctx = fzt_top(s);
+        fzt_runes_copy(&ctx->query, &query);
+        ctx->cursor = (int64_t)query.len;
+        ctx->search_active = true;
+        fzt_filter_items(s, &l->cfg, &l->sc);
+        fzt_update_query_expansion(s);
+        fzt_sync_tree_cursor_to_top_match(s);
+    }
+    FZT_LIST_DROP(&query);
 }
 
 static void clear_input_item(struct loop *l) {
@@ -1016,7 +1041,8 @@ static void clear_input_item(struct loop *l) {
 // A loop app is handed the cancel too, with the search cleared, and ends the menu itself; each
 // pick leaves the menu at rest. True ends the menu.
 static bool end_with(struct loop *l, struct fzt_terminal_pick *p) {
-    if (l->live != nullptr && !str_eq(fzt_str(&p->kind), STR("command"))) clear_search(&l->s, &l->cfg);
+    l->command = str_eq(fzt_str(&p->kind), STR("command"));
+    if (l->live != nullptr && !l->command) clear_search(&l->s, &l->cfg);
     bool done = l->sink.take(l->sink.self, p);
     fzt_terminal_pick_drop(p);
     return done;
@@ -1117,6 +1143,7 @@ static bool on_key(struct loop *l, struct fzt_terminal_key k) {
 // A mouse report on frame row y of a frame h tall. True ends the menu.
 // What an input does. True ends the menu.
 static bool on_input(struct loop *l, const struct fzt_terminal_input *in, int64_t h) {
+    l->command = false;
     if (in->kind == fzt_terminal_input_key) return on_key(l, in->key);
     struct fzt_state *s = &l->s;
     if (s->edit_mode.len > 0 || s->frozen) return false;
@@ -1154,8 +1181,7 @@ static bool on_live(struct loop *l, struct ev *e) {
         if (e->call.run != nullptr) e->call.run(e->call.ctx, &l->s);
         return false;
     case live_reload:
-        new_generation(l);
-        renew_state(&l->s, &l->sc, &e->items, &l->cfg, l->version);
+        reload(l, &e->items);
         clear_input_item(l);
         l->asking = false;
         return false;
@@ -1204,14 +1230,13 @@ STATUS static enum status session_loop(struct screen_io *io, struct platform_que
     struct parser parser = {0};
     buf_init(&parser.pending, alloc_heap());
     struct events queued = {0};
-    bool was_searching = false;
     enum status st = status_ok;
     bool done = false;
 
     while (!done) {
         bool searching = l.s.contexts.len == 1 && fzt_top(&l.s)->query.len > 0;
-        if (searching && !was_searching) load_searched(&l.s, q, &l.loading, l.generation, &threads);
-        was_searching = searching;
+        if (searching && !l.searching) load_searched(&l.s, q, &l.loading, l.generation, &threads);
+        l.searching = searching;
         // The menu is drawn before each event, as the Go loop draws before each poll: drawing
         // scrolls, and the next key or click reads that.
         if (paint(&painter, io, &l.s, &l.cfg, err) != status_ok) {
