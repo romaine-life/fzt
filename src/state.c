@@ -2,7 +2,7 @@
 // search.
 #include "internal.h"
 
-#include <platform.h>
+#include <platform/core.h>
 
 // --- Contexts
 
