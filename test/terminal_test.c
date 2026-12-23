@@ -244,6 +244,24 @@ static void a_reload_keeps_what_he_typed(void) {
     fzt_text_drop(&drawn);
 }
 
+// Longer than its box, plain letters and then wide ones, with the cursor in it all the way.
+static void a_long_search_keeps_its_cursor_in_the_box(void) {
+    struct fzt_items items;
+    menu(&items);
+    struct fzt_config cfg = {.border = true, .tiered = true};
+    struct fzt_session v;
+    fzt_session_init(&v, &items, &cfg, 40, 10, STR("v1"));
+    bool inside = true;
+    for (size_t i = 0; i < 80; i++) {
+        struct fzt_session_frame f;
+        (void)fzt_session_handle_key(&v, fzt_key_rune, i < 50 ? 'q' : 0x5B57, false, &f);
+        inside = inside && f.cursor_x > 0 && f.cursor_x < 39;
+        fzt_session_frame_drop(&f);
+    }
+    CHECK(inside);
+    fzt_session_drop(&v);
+}
+
 // ---- what a terminal sends, as the engine gets it (the Rust's vt.rs tests, through ix/tui's parser)
 
 // What a terminal sends, written in caret notation: ^[ is Escape (the house keeps escape literals in
@@ -627,6 +645,7 @@ int main(void) {
     a_served_menu_hung_up_is_cancelled();
     a_loop_hands_every_pick_to_the_app();
     a_reload_keeps_what_he_typed();
+    a_long_search_keeps_its_cursor_in_the_box();
     a_cell_screen_draws_cells_and_takes_typed_keys();
     a_native_pane_draws_the_menus_cells_and_takes_its_keys();
     a_native_pane_ended_cancels_the_menu();

@@ -80,20 +80,19 @@ static void runes_range(const struct fzt_runes *r, size_t from, size_t to, struc
 // columns wide, on a cluster boundary.
 static size_t query_start(const struct fzt_runes *query, size_t cursor, int64_t w) {
     struct buf text = {0};
-    struct buf ahead = {0};
-    fzt_runes_text(query, &text);
+    runes_range(query, 0, cursor, &text);
+    int64_t ahead = width_of(fzt_str(&text)); // from start to the cursor
+    runes_range(query, 0, query->len, &text);
     str rest = fzt_str(&text);
     int32_t state = -1;
     size_t start = 0;
-    while (start < cursor) {
-        runes_range(query, start, cursor, &ahead);
-        if (width_of(fzt_str(&ahead)) < w || rest.len == 0) break;
+    while (start < cursor && ahead >= w && rest.len > 0) {
         struct uniseg_cluster cl = uniseg_first_grapheme_cluster(rest, state);
         start += utf8_count(cl.cluster);
+        ahead -= width_of(cl.cluster);
         rest = cl.rest;
         state = cl.state;
     }
-    fzt_text_drop(&ahead);
     fzt_text_drop(&text);
     return start;
 }
@@ -451,27 +450,32 @@ static int64_t draw_prompt_bar(struct fzt_canvas *c, const struct fzt_state *s, 
         c->show_cursor(c->self, content_x + width_of(fzt_str(&text)), y);
     } else if (str_eq(fzt_str(&s->edit_mode), STR("rename"))) {
         // A rename or a property edit types its text here.
-        fzt_runes_text(&s->edit_buffer, &text);
+        size_t end = s->edit_buffer.len;
+        runes_range(&s->edit_buffer, query_start(&s->edit_buffer, end, content_w), end, &text);
         fzt_draw_text(c, content_x, y, fzt_str(&text), query_style, content_w);
         c->show_cursor(c->self, content_x + width_of(fzt_str(&text)), y);
     } else if (ctx->query.len > 0) {
-        fzt_query_text(ctx, &text);
-        fzt_draw_text(c, content_x, y, fzt_str(&text), query_style, content_w);
         size_t cursor = ctx->cursor < 0 ? 0 : (size_t)ctx->cursor;
         if (cursor > ctx->query.len) cursor = ctx->query.len;
+        size_t offset = query_start(&ctx->query, cursor, content_w);
+        runes_range(&ctx->query, offset, ctx->query.len, &text);
+        fzt_draw_text(c, content_x, y, fzt_str(&text), query_style, content_w);
         struct buf before = {0};
-        runes_range(&ctx->query, 0, cursor, &before);
+        runes_range(&ctx->query, offset, cursor, &before);
         c->show_cursor(c->self, content_x + width_of(fzt_str(&before)), y);
         fzt_text_drop(&before);
         if (fzt_tag_search_active(ctx)) {
             draw_tag_prompt(c, ctx, content_x, y, content_w, prompt_bg);
         } else if (cursor == ctx->query.len) {
             struct buf ghost = {0};
-            if (fzt_name_ghost(ctx, fzt_str(&text), &ghost)) {
+            struct buf whole = {0};
+            fzt_query_text(ctx, &whole);
+            if (fzt_name_ghost(ctx, fzt_str(&whole), &ghost)) {
                 int64_t qw = width_of(fzt_str(&text));
                 fzt_draw_text(c, content_x + qw, y, fzt_str(&ghost), on(fg_style(FZT_GHOST_FG), prompt_bg),
                               content_w - qw);
             }
+            fzt_text_drop(&whole);
             fzt_text_drop(&ghost);
         }
     } else if (ctx->search_active || ctx->scope.len > 1) {
