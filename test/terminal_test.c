@@ -262,6 +262,40 @@ static void a_long_search_keeps_its_cursor_in_the_box(void) {
     fzt_session_drop(&v);
 }
 
+// An app that is busy with each pick, and ends the menu after the first.
+static void freeze(void *ctx, struct fzt_state *s) {
+    (void)ctx;
+    s->frozen = true;
+}
+
+static void busy_pick(void *self, struct fzt_terminal_pick *pick, struct fzt_live *live) {
+    (void)pick;
+    int *picks = self;
+    (*picks)++;
+    fzt_live_update(live, (struct fzt_live_call){.run = freeze});
+    fzt_live_close(live);
+}
+
+static void a_second_enter_waits_for_what_the_first_did(void) {
+    struct buf drawn = {0};
+    fzt_add(&drawn, STR(""));
+    struct fzt_served screen;
+    struct fzt_served_input input;
+    fzt_served_open(&screen, &input, 40, 10, (struct fzt_served_output){.self = &drawn, .write = collect});
+    fzt_served_input(&input, STR("se\r\r"));
+    fzt_served_input(&input, STR("\r"));
+    int picks = 0;
+    struct fzt_terminal_app app = {.self = &picks, .on_pick = busy_pick};
+    struct fzt_items items;
+    menu(&items);
+    struct fzt_config cfg = {.tiered = true};
+    struct error err;
+    CHECK(fzt_terminal_run_loop_on(&screen, &items, &cfg, STR("v1"), &app, &err) == status_ok);
+    CHECK(picks == 1);
+    fzt_served_input_drop(&input);
+    fzt_text_drop(&drawn);
+}
+
 // ---- what a terminal sends, as the engine gets it (the Rust's vt.rs tests, through ix/tui's parser)
 
 // What a terminal sends, written in caret notation: ^[ is Escape (the house keeps escape literals in
@@ -645,6 +679,7 @@ int main(void) {
     a_served_menu_hung_up_is_cancelled();
     a_loop_hands_every_pick_to_the_app();
     a_reload_keeps_what_he_typed();
+    a_second_enter_waits_for_what_the_first_did();
     a_long_search_keeps_its_cursor_in_the_box();
     a_cell_screen_draws_cells_and_takes_typed_keys();
     a_native_pane_draws_the_menus_cells_and_takes_its_keys();

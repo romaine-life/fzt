@@ -269,6 +269,7 @@ enum live_kind : uint8_t {
     live_abort,
     live_input,
     live_close,
+    live_answered, // the app has handled a pick: what it did about it came before this
 };
 
 // One event on the menu's queue. What it holds is its own until it is handled or dropped.
@@ -991,6 +992,7 @@ struct loop {
     struct fzt_strings loading;
     uint64_t generation;
     bool searching;  // a search is on at the top, and its folders were loaded for it
+    bool answering;  // a pick is with the app: what he presses waits for what it does about it
     bool command;    // what the search holds found the command that was run last
 };
 
@@ -1051,6 +1053,11 @@ static bool end_with(struct loop *l, struct fzt_terminal_pick *p) {
 static bool end_cancelled(struct loop *l) {
     struct fzt_terminal_pick p;
     cancel_pick(&p);
+    if (l->live != nullptr && !done) {
+        struct ev e = {.live = live_answered};
+        live_post(l->live, &e);
+        l->answering = true;
+    }
     return end_with(l, &p);
 }
 
@@ -1217,6 +1224,9 @@ static bool on_live(struct loop *l, struct ev *e) {
 // Draws the menu and handles input until the sink takes a pick that ends it (Go: sessionLoop).
 // live is null for a one-shot run. The provider's searched folders load each time a search starts
 // at the top, so what it finds there is never older than the search (FT-19).
+    case live_answered:
+        l->answering = false;
+        return false;
 STATUS static enum status session_loop(struct screen_io *io, struct platform_queue *q, struct fzt_items *items,
                                        struct fzt_config *cfg, str version, struct fzt_live *live,
                                        struct pick_sink sink, struct error *err) {
@@ -1244,7 +1254,7 @@ STATUS static enum status session_loop(struct screen_io *io, struct platform_que
             break;
         }
         int64_t h = painter.frame.h;
-        if (queued.next < queued.len) {
+        if (queued.next < queued.len && !l.answering) {
             struct tui_event e = queued.items[queued.next++];
             if (queued.next == queued.len) {
                 queued.len = 0;
