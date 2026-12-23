@@ -686,6 +686,8 @@ struct fzt_state {
     bool sync_timer_shown;
     bool dirty;
     bool frozen;
+    // The row he was on went by itself: the next Enter was for it, and takes nothing.
+    bool row_gone;
     bool states_banner_on;
     bool title_until_key;
     bool has_prompt_icon;
@@ -815,6 +817,14 @@ void fzt_list_drive_roots(struct fzt_items *out);
 void fzt_item_full_path(const struct fzt_context *ctx, int64_t idx, struct buf *out);
 // Adds loaded rows (taken) as the children of parent.
 void fzt_splice_children(struct fzt_context *ctx, size_t parent, struct fzt_items *rows);
+// The row the cursor is on, by what it is, across a change of the rows that isn't his (on: there is one).
+struct fzt_spot {
+    struct buf path, target;
+    bool on;
+};
+void fzt_spot_take(const struct fzt_state *s, struct fzt_spot *spot);
+// Puts the cursor back on it and drops it; when it is there no more, the next Enter takes nothing (row_gone).
+void fzt_spot_back(struct fzt_state *s, struct fzt_spot *spot);
 // Gives the folder at path rows (taken) a provider loaded while no one had it open.
 bool fzt_fill_folder(struct fzt_state *s, str path, struct fzt_items *rows, const struct fzt_config *cfg,
                      const struct fzt_ints *sc);

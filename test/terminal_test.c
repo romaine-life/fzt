@@ -296,6 +296,45 @@ static void a_second_enter_waits_for_what_the_first_did(void) {
     fzt_text_drop(&drawn);
 }
 
+// He is on the menu's second row as a new row comes above it, or as it goes: Enter takes it, or nothing.
+static void changed_menu(struct renewed *r, const char *yaml) {
+    struct fzt_state s;
+    struct fzt_ints sc = {0};
+    struct fzt_config cfg = {.tiered = true};
+    struct fzt_items items;
+    menu(&items);
+    fzt_state_new(&s, &items, &cfg, &sc);
+    fzt_top(&s)->tree_cursor = 1;
+    struct fzt_spot spot;
+    fzt_spot_take(&s, &spot);
+    fzt_state_drop(&s);
+    struct error err;
+    items = (struct fzt_items){0};
+    CHECK(fzt_load_yaml(str_from(yaml), &items, &err) == status_ok);
+    fzt_state_new(&s, &items, &cfg, &sc);
+    fzt_top(&s)->tree_cursor = 0;
+    fzt_spot_back(&s, &spot);
+    struct fzt_result res = fzt_handle_unified_key(&s, fzt_key_enter, 0, false, &cfg, &sc);
+    fzt_set(&r->picked, res.has_item ? fzt_str(&res.item.fields.items[0]) : STR(""));
+    fzt_result_drop(&res);
+    res = fzt_handle_unified_key(&s, fzt_key_enter, 0, false, &cfg, &sc);
+    CHECK(res.has_item);
+    fzt_result_drop(&res);
+    fzt_state_drop(&s);
+    FZT_LIST_DROP(&sc);
+    fzt_config_drop(&cfg);
+}
+
+static void enter_takes_the_row_he_was_on_or_nothing(void) {
+    struct renewed r = {0};
+    fzt_add(&r.picked, STR(""));
+    changed_menu(&r, "- {name: mail, action: m}\n- {name: radio, action: r}\n- {name: search, action: s}\n");
+    CHECK(str_eq(fzt_str(&r.picked), STR("search")));
+    changed_menu(&r, "- {name: mail, action: m}\n- {name: radio, action: r}\n");
+    CHECK(r.picked.len == 0);
+    fzt_text_drop(&r.picked);
+}
+
 // ---- what a terminal sends, as the engine gets it (the Rust's vt.rs tests, through ix/tui's parser)
 
 // What a terminal sends, written in caret notation: ^[ is Escape (the house keeps escape literals in
@@ -680,6 +719,7 @@ int main(void) {
     a_loop_hands_every_pick_to_the_app();
     a_reload_keeps_what_he_typed();
     a_second_enter_waits_for_what_the_first_did();
+    enter_takes_the_row_he_was_on_or_nothing();
     a_long_search_keeps_its_cursor_in_the_box();
     a_cell_screen_draws_cells_and_takes_typed_keys();
     a_native_pane_draws_the_menus_cells_and_takes_its_keys();
