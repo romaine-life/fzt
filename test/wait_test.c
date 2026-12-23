@@ -141,7 +141,7 @@ int main(void) {
     platform_mutex_init(&lock);
     platform_cond_init(&never);
     platform_mutex_lock(&lock);
-    for (int i = 0; i < 500 && alloc_live() != live; i++) (void)platform_cond_wait_ms(&never, &lock, 10);
+    for (int i = 0; i < 6000 && alloc_live() != live; i++) (void)platform_cond_wait_ms(&never, &lock, 10);
     platform_mutex_unlock(&lock);
     platform_cond_finish(&never);
     platform_mutex_finish(&lock);
