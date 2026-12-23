@@ -69,7 +69,8 @@ Where the C differs from the Rust:
   mouse modes are crossterm's, which report motion too (the loop ignores it); application keypad
   mode isn't asked for (the parser reads both forms of the cursor keys). Colours 0 to 15 are written
   by number (`38;5;n`), as ix/tui writes every palette colour, not by their classic codes. A paste
-  arrives whole and is handed to the menu as the keys it is made of, as tcell handed it over.
+  arrives whole and is typed as one line: its line breaks and other controls are a space between
+  words, never the Enter tcell made of them.
 - **A native pane** (new with the C, ORD-732; kb c-world-native-panes-now): where the world runs
   fzt in a native pane, on an app's thread in the one process (the thread's World opens a pane
   channel; a process of its own never asks for one, ORD-565), `fzt_terminal_run` and

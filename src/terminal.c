@@ -223,12 +223,6 @@ bool fzt_terminal_engine_key(struct tui_key_event ev, struct fzt_terminal_key *o
     return true;
 }
 
-// A pasted character as a key: tcell hands a paste over as the keys it is made of.
-static struct fzt_terminal_key paste_key(uint32_t c) {
-    if (c < 0x20 || c == 0x7f) return (struct fzt_terminal_key){.key = control_char_key(c)};
-    return (struct fzt_terminal_key){.key = fzt_key_rune, .ch = c};
-}
-
 // ---- what a terminal is asked for
 
 void fzt_terminal_modes(struct buf *on, struct buf *off) {
@@ -903,8 +897,9 @@ static void parser_esc_timeout(struct parser *p, struct events *out) {
 }
 
 // What a terminal event hands the engine, appended: a key (none for a release), a left click, the
-// wheel, or a paste's characters as the keys they are, as tcell hands a paste over. Other buttons,
-// releases, motion, focus, resizes and a clipboard read's answer (fzt asks for none) hand it nothing.
+// wheel, or a paste's characters as typed. A paste is one line of text: its line breaks and other
+// controls are one space between words and nothing at its end, never the Enter or Escape they are as
+// keys, which would start what the text happens to find. Other buttons, releases, motion, focus, resizes and a clipboard read's answer (fzt asks for none) hand it nothing.
 static void event_inputs(const struct tui_event *e, struct fzt_terminal_inputs *out) {
     switch (e->kind) {
     case tui_event_key: {
@@ -929,9 +924,22 @@ static void event_inputs(const struct tui_event *e, struct fzt_terminal_inputs *
     case tui_event_paste: {
         str text = buf_str(&e->paste);
         size_t at = 0;
+        bool typed = false;
+        bool space = false;
         while (at < text.len) {
+            uint32_t c = utf8_next(text, &at);
+            if (c < 0x20 || c == 0x7f) {
+                space = typed;
+                continue;
+            }
+            if (space) {
+                *FZT_PUSH(out) = (struct fzt_terminal_input){
+                    .kind = fzt_terminal_input_key, .key = {.key = fzt_key_rune, .ch = ' '}};
+            }
             *FZT_PUSH(out) = (struct fzt_terminal_input){
-                .kind = fzt_terminal_input_key, .key = paste_key(utf8_next(text, &at))};
+                .kind = fzt_terminal_input_key, .key = {.key = fzt_key_rune, .ch = c}};
+            typed = true;
+            space = false;
         }
         return;
     }

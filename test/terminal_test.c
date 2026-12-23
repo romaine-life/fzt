@@ -291,7 +291,7 @@ static void escape_alone_waits_and_alt_keys(void) {
 }
 
 // A press of the left button is a click on its cell, its release nothing; the wheel moves as Up and
-// Down; a paste's characters are keys.
+// Down; a paste's characters are typed, its line breaks never an Enter.
 static void mouse_and_paste(void) {
     const struct fzt_terminal_input want[] = {
         {.kind = fzt_terminal_input_click, .col = 4, .row = 2},
@@ -299,9 +299,10 @@ static void mouse_and_paste(void) {
         {.kind = fzt_terminal_input_wheel_down},
         KEY(fzt_key_rune, 'h', false),
         KEY(fzt_key_rune, 'i', false),
-        KEY(fzt_key_enter, 0, false),
+        KEY(fzt_key_rune, ' ', false),
+        KEY(fzt_key_rune, 'x', false),
     };
-    CHECK(scans_to("^[[<0;5;3M^[[<0;5;3m^[[<64;1;1M^[[<65;200;200M^[[200~hi\r^[[201~", want,
+    CHECK(scans_to("^[[<0;5;3M^[[<0;5;3m^[[<64;1;1M^[[<65;200;200M^[[200~hi\r\nx\r\n^[[201~", want,
                    sizeof want / sizeof want[0]));
 }
 
