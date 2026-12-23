@@ -9,7 +9,7 @@
 #define FZT_H
 
 #include <base.h>
-#include <platform.h>
+#include <platform/thread.h>
 #include <tui_event.h>
 
 #include <stdint.h>

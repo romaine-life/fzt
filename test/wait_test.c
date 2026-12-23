@@ -2,6 +2,7 @@
 // doesn't keep a menu from closing.
 #include "../src/internal.h"
 #include "check.h"
+#include "platform/system.h"
 
 #include <tui.h>
 

@@ -3,7 +3,8 @@
 // menu at a path or a folder by name.
 #include "internal.h"
 
-#include <platform.h>
+#include <platform/file.h>
+#include <platform/text.h>
 
 bool fzt_is_windows(void) {
     return platform_path_separator() == '\\';

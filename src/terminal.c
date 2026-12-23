@@ -20,7 +20,10 @@
 #include <stdckdint.h>
 
 #include <language.h>
-#include <platform.h>
+#include <platform/core.h>
+#include <platform/file.h>
+#include <platform/thread.h>
+#include <platform/tty.h>
 #include <tui.h>
 #include <tui_event.h>
 #include <tui_native.h>
