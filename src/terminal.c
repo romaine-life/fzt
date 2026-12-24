@@ -1017,10 +1017,14 @@ static void new_generation(struct loop *l) {
 }
 
 // The same menu with other items. Keys can be taken between the reload's sending and its turn here, so what they typed
-// in the search stays, and finds its rows among the new ones: an Enter behind it would run whatever came first.
+// in the search stays, and finds its rows among the new ones, and he stays on his row: an Enter behind it would run
+// whatever came first.
 static void reload(struct loop *l, struct fzt_items *items) {
     struct fzt_state *s = &l->s;
     struct fzt_runes query = {0};
+    struct fzt_spot spot = {0};
+    const bool elsewhere = !l->command && (s->contexts.len > 1 || fzt_top(s)->scope.len > 1);
+    if (!l->command) fzt_spot_take(s, &spot);
     if (s->contexts.len == 1 && s->prompt_mode.len == 0 && s->edit_mode.len == 0 && !l->command) {
         fzt_runes_copy(&query, &fzt_top(s)->query);
     }
@@ -1036,6 +1040,8 @@ static void reload(struct loop *l, struct fzt_items *items) {
         fzt_sync_tree_cursor_to_top_match(s);
     }
     FZT_LIST_DROP(&query);
+    fzt_spot_back(s, &spot);
+    s->row_gone = s->row_gone || elsewhere;
 }
 
 static void clear_input_item(struct loop *l) {
@@ -1050,17 +1056,17 @@ static bool end_with(struct loop *l, struct fzt_terminal_pick *p) {
     if (l->live != nullptr && !l->command) clear_search(&l->s, &l->cfg);
     bool done = l->sink.take(l->sink.self, p);
     fzt_terminal_pick_drop(p);
+    if (l->live != nullptr && !done) {
+        struct ev e = {.live = live_answered};
+        live_post(l->live, &e);
+        l->answering = true;
+    }
     return done;
 }
 
 static bool end_cancelled(struct loop *l) {
     struct fzt_terminal_pick p;
     cancel_pick(&p);
-    if (l->live != nullptr && !done) {
-        struct ev e = {.live = live_answered};
-        live_post(l->live, &e);
-        l->answering = true;
-    }
     return end_with(l, &p);
 }
 
@@ -1158,6 +1164,7 @@ static bool on_input(struct loop *l, const struct fzt_terminal_input *in, int64_
     struct fzt_state *s = &l->s;
     if (s->edit_mode.len > 0 || s->frozen) return false;
     hook_run(&l->input);
+    s->row_gone = false;
     struct fzt_result r = in->kind == fzt_terminal_input_click
                               ? fzt_click_unified_row_result(s, in->row, &l->cfg, h)
                               : fzt_handle_unified_key(s, in->kind == fzt_terminal_input_wheel_up ? fzt_key_up : fzt_key_down,
@@ -1220,6 +1227,9 @@ static bool on_live(struct loop *l, struct ev *e) {
         return false;
     case live_close:
         return true;
+    case live_answered:
+        l->answering = false;
+        return false;
     }
     return false;
 }
@@ -1227,9 +1237,6 @@ static bool on_live(struct loop *l, struct ev *e) {
 // Draws the menu and handles input until the sink takes a pick that ends it (Go: sessionLoop).
 // live is null for a one-shot run. The provider's searched folders load each time a search starts
 // at the top, so what it finds there is never older than the search (FT-19).
-    case live_answered:
-        l->answering = false;
-        return false;
 STATUS static enum status session_loop(struct screen_io *io, struct platform_queue *q, struct fzt_items *items,
                                        struct fzt_config *cfg, str version, struct fzt_live *live,
                                        struct pick_sink sink, struct error *err) {
