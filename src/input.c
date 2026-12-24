@@ -139,6 +139,12 @@ struct fzt_result fzt_handle_unified_key(struct fzt_state *s, enum fzt_key key, 
                                          const struct fzt_config *cfg, const struct fzt_ints *sc) {
     if (s->frozen) return fzt_none();
     fzt_input_arrived(s);
+    const bool gone = s->row_gone;
+    s->row_gone = false;
+    if (gone && key == fzt_key_enter && s->prompt_mode.len == 0 && s->edit_mode.len == 0) {
+        fzt_set_notice(s, STR("what you were on isn't there any more: Enter again takes this one"), 2);
+        return fzt_none();
+    }
     if (key == fzt_key_ctrl_c) return quit(s);
     if (fzt_key_popup_open(s)) {
         struct fzt_result res = fzt_handle_key_popup(s, key, ch, shift, cfg, sc);

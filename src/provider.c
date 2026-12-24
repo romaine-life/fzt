@@ -163,6 +163,62 @@ static bool is_under(const struct fzt_items *all, int64_t idx, size_t ancestor) 
     return false;
 }
 
+void fzt_spot_take(const struct fzt_state *s, struct fzt_spot *spot) {
+    *spot = (struct fzt_spot){0};
+    const struct fzt_context *ctx = fzt_top_c(s);
+    struct fzt_rows visible = {0};
+    fzt_tree_visible_items(s, &visible);
+    if (ctx->tree_cursor >= 0 && (size_t)ctx->tree_cursor < visible.len) {
+        const size_t idx = visible.items[ctx->tree_cursor].idx;
+        fzt_item_full_path(ctx, (int64_t)idx, &spot->path);
+        fzt_set(&spot->target, fzt_str(&ctx->all_items.items[idx].action_target));
+        spot->on = true;
+    }
+    FZT_LIST_DROP(&visible);
+}
+
+// The item that is what spot was taken of, or -1.
+static int64_t spot_find(const struct fzt_context *ctx, const struct fzt_spot *spot) {
+    struct buf path = {0};
+    int64_t found = -1;
+    for (size_t i = 0; i < ctx->all_items.len && found < 0; i++) {
+        const struct fzt_item *item = &ctx->all_items.items[i];
+        if (item->dropped || !str_eq(fzt_str(&item->action_target), fzt_str(&spot->target))) continue;
+        path.len = 0;
+        fzt_item_full_path(ctx, (int64_t)i, &path);
+        if (str_eq(fzt_str(&path), fzt_str(&spot->path))) found = (int64_t)i;
+    }
+    fzt_text_drop(&path);
+    return found;
+}
+
+void fzt_spot_back(struct fzt_state *s, struct fzt_spot *spot) {
+    struct fzt_context *ctx = fzt_top(s);
+    const int64_t idx = spot->on ? spot_find(ctx, spot) : -1;
+    bool back = false;
+    if (idx >= 0) {
+        // A search opens the folders above its best match alone, which may be another now.
+        for (int64_t p = ctx->all_items.items[idx].parent_idx; p >= 0 && ctx->query.len > 0;
+             p = ctx->all_items.items[p].parent_idx) {
+            fzt_flag_set(&ctx->query_expanded, (size_t)p, true);
+        }
+        struct fzt_rows visible = {0};
+        fzt_tree_visible_items(s, &visible);
+        for (size_t vi = 0; vi < visible.len && !back; vi++) {
+            if ((int64_t)visible.items[vi].idx == idx) {
+                ctx->tree_cursor = (int64_t)vi;
+                ctx->tree_reveal = false;
+                back = true;
+            }
+        }
+        FZT_LIST_DROP(&visible);
+    }
+    s->row_gone = s->row_gone || (spot->on && !back);
+    fzt_text_drop(&spot->path);
+    fzt_text_drop(&spot->target);
+    *spot = (struct fzt_spot){0};
+}
+
 bool fzt_fill_folder(struct fzt_state *s, str path, struct fzt_items *rows, const struct fzt_config *cfg,
                      const struct fzt_ints *sc) {
     struct fzt_context *ctx = &s->contexts.items[0];
@@ -179,8 +235,6 @@ bool fzt_fill_folder(struct fzt_state *s, str path, struct fzt_items *rows, cons
         }
     }
     bool top = s->contexts.len == 1;
-    bool has_cursor = false;
-    size_t cursor = 0;
     if (top && ctx->nav_mode) {
         struct fzt_rows visible = {0};
         fzt_tree_visible_items(s, &visible);
@@ -192,29 +246,23 @@ bool fzt_fill_folder(struct fzt_state *s, str path, struct fzt_items *rows, cons
                 fzt_items_drop(rows);
                 return false;
             }
-            cursor = c;
-            has_cursor = true;
         }
         FZT_LIST_DROP(&visible);
     }
+    // An Enter on its way is for the row he saw selected, not for what these rows put in its place.
+    struct fzt_spot spot = {0};
+    if (top) fzt_spot_take(s, &spot);
     drop_children(ctx, idx);
     fzt_splice_children(ctx, idx, rows);
-    if (!top || ctx->query.len == 0) return true;
-    fzt_filter_items(s, cfg, sc);
-    if (!has_cursor) {
-        fzt_update_query_expansion(s);
-        fzt_sync_tree_cursor_to_top_match(s);
-        return true;
-    }
-    struct fzt_rows visible = {0};
-    fzt_tree_visible_items(s, &visible);
-    for (size_t vi = 0; vi < visible.len; vi++) {
-        if (visible.items[vi].idx == cursor) {
-            s->contexts.items[0].tree_cursor = (int64_t)vi;
-            break;
+    if (!top) return true;
+    if (ctx->query.len > 0) {
+        fzt_filter_items(s, cfg, sc);
+        if (!ctx->nav_mode) {
+            fzt_update_query_expansion(s);
+            fzt_sync_tree_cursor_to_top_match(s);
         }
     }
-    FZT_LIST_DROP(&visible);
+    fzt_spot_back(s, &spot);
     return true;
 }
 
