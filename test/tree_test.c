@@ -1,5 +1,5 @@
 // What keys, clicks and rows that come late do to the tree: a folder gone into stays in view and the
-// cursor rests in it, and a name is found however deep it lies.
+// cursor rests in it, and a name is found however deep it lies. And why a pick failed is read whole.
 #include "../src/internal.h"
 #include "check.h"
 
@@ -143,6 +143,34 @@ static void a_name_is_found_however_deep_it_lies(void) {
     tree_close(&t);
 }
 
+static bool panel_shows(struct tree *t, str text, const char *want) {
+    fzt_set_panel(&t->s, text, FZT_PANEL_FAILED);
+    struct fzt_mem_screen screen;
+    fzt_mem_screen_init(&screen, 40, 20);
+    struct fzt_canvas c = fzt_mem_screen_canvas(&screen);
+    fzt_draw_unified(&c, &t->s, &t->cfg, screen.w, 0, screen.h);
+    struct buf seen = {0};
+    fzt_add(&seen, STR(""));
+    fzt_mem_screen_snapshot(&screen, &seen);
+    const bool there = str_find(fzt_str(&seen), str_from(want)) < seen.len;
+    if (!there) fprintf(stderr, "drawn:\n%.*s\n", (int)seen.len, seen.ptr);
+    fzt_text_drop(&seen);
+    fzt_mem_screen_drop(&screen);
+    return there;
+}
+
+static void a_long_line_of_a_result_goes_on_in_the_next_row(void) {
+    struct tree t;
+    tree_open(&t, MENU, nullptr);
+    t.cfg.show_panel = true;
+    CHECK(panel_shows(&t, STR("nothing was changed: this PC couldn't sign in to home-hub"),
+                      "│ nothing was changed: this PC         │\n│ couldn't sign in to home-hub         │\n"));
+    CHECK(panel_shows(&t, STR("one\ntwo\na third line that has more to say than its row holds"),
+                      "│ one                                  │\n│ two                                  │\n"
+                      "│ a third line that has more to say …  │\n"));
+    tree_close(&t);
+}
+
 int main(void) {
     size_t live = alloc_live();
     a_folder_a_search_found_is_gone_into_in_view();
@@ -150,6 +178,7 @@ int main(void) {
     late_rows_narrow_no_folder_searched_by_tag();
     a_folder_opened_where_it_stands_is_filled();
     a_name_is_found_however_deep_it_lies();
+    a_long_line_of_a_result_goes_on_in_the_next_row();
     CHECK(alloc_live() == live);
     return check_end("tree_test");
 }

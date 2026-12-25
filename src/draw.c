@@ -232,6 +232,24 @@ static void scoped_path(const struct fzt_context *ctx, int64_t max_w, struct buf
     fzt_text_drop(&path);
 }
 
+// How much of line a row of width columns takes: whole words, or as much of one as fits where it alone is wider.
+static size_t row_taken(str line, int64_t width) {
+    int64_t col = 0;
+    int32_t state = -1;
+    size_t space = 0;
+    str rest = line;
+    while (rest.len > 0) {
+        const struct uniseg_cluster cl = uniseg_first_grapheme_cluster(rest, state);
+        const size_t at = line.len - rest.len;
+        col += cl.width > 1 ? (int64_t)cl.width : 1;
+        if (str_eq(cl.cluster, STR(" "))) space = at;
+        if (col > width) return space > 0 ? space : at;
+        rest = cl.rest;
+        state = cl.state;
+    }
+    return line.len;
+}
+
 // Draws the latest command result as a box of FZT_PANEL_ROWS rows at y.
 static void draw_panel(struct fzt_canvas *c, const struct fzt_panel *p, int64_t border_offset, int64_t y,
                        int64_t w) {
@@ -263,22 +281,22 @@ static void draw_panel(struct fzt_canvas *c, const struct fzt_panel *p, int64_t 
                       (struct fzt_style){.fg = FZT_PANEL_HINT_FG, .attrs = FZT_ITALIC}, width);
         return;
     }
-    struct buf text = {0};
-    for (size_t i = 0; i < p->lines.len && i < FZT_PANEL_LINES; i++) {
+    // A line longer than the box goes on in its next row; what has no row left ends in an ellipsis.
+    int64_t row = 0;
+    for (size_t i = 0; i < p->lines.len; i++) {
         str line = fzt_str(&p->lines.items[i]);
-        fzt_set(&text, line);
-        if (p->clipped && i == FZT_PANEL_LINES - 1) {
-            int64_t keep = width - 2 > 0 ? width - 2 : 0;
-            if ((int64_t)utf8_count(line) > width - 2) {
-                size_t at = 0;
-                for (int64_t k = 0; k < keep; k++) (void)utf8_next(line, &at);
-                fzt_set(&text, str_slice(line, 0, at));
-            }
-            fzt_add(&text, STR(" …"));
+        while (line.len > 0 && row < (int64_t)FZT_PANEL_LINES) {
+            const size_t taken = row_taken(line, width);
+            if (taken == 0) return;
+            const str piece = str_slice(line, 0, taken);
+            line = str_slice(line, taken, line.len - taken);
+            while (line.len > 0 && line.ptr[0] == ' ') line = str_slice(line, 1, line.len - 1);
+            const bool cut = row == (int64_t)FZT_PANEL_LINES - 1 && (line.len > 0 || i + 1 < p->lines.len || p->clipped);
+            const int64_t drawn = fzt_draw_text(c, x, y + 1 + row, piece, style, cut ? width - 2 : width);
+            if (cut) fzt_draw_text(c, x + drawn, y + 1 + row, STR(" …"), style, 2);
+            row++;
         }
-        fzt_draw_text(c, x, y + 1 + (int64_t)i, fzt_str(&text), style, width);
     }
-    fzt_text_drop(&text);
 }
 
 // Follows a tag search's query with the rest of the tag its last term resolved to and, past
