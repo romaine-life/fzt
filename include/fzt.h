@@ -609,6 +609,8 @@ struct fzt_config {
     struct buf focused_dir;
     // The folder the menu opens inside, by name from the root.
     struct fzt_strings start_folder;
+    // What the search holds as the menu opens, as if it had been typed there.
+    struct buf query;
     struct buf config_dir;
     int64_t initial_menu_version;
     const struct fzt_frontend *frontend;

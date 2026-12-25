@@ -137,6 +137,7 @@ void fzt_config_drop(struct fzt_config *cfg) {
     fzt_strings_drop(&cfg->env_tags);
     fzt_text_drop(&cfg->focused_dir);
     fzt_strings_drop(&cfg->start_folder);
+    fzt_text_drop(&cfg->query);
     fzt_text_drop(&cfg->config_dir);
     *cfg = (struct fzt_config){0};
 }
