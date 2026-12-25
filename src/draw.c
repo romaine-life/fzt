@@ -322,6 +322,10 @@ static void draw_tag_prompt(struct fzt_canvas *c, const struct fzt_context *ctx,
         fzt_add(&text, fzt_str(&ctx->tag_terms.items[i].term));
         any = true;
     }
+    if (!any && ctx->filtered.len == 0) {
+        fzt_set(&text, STR("  nothing found"));
+        any = true;
+    }
     if (any && w - used > 2) fzt_draw_text(c, x + used, y, fzt_str(&text), on(fg_style(FZT_TITLE_ERROR_FG), bgc), w - used);
     fzt_text_drop(&text);
 }
@@ -484,6 +488,10 @@ static int64_t draw_prompt_bar(struct fzt_canvas *c, const struct fzt_state *s, 
         fzt_text_drop(&before);
         if (fzt_tag_search_active(ctx)) {
             draw_tag_prompt(c, ctx, content_x, y, content_w, prompt_bg);
+        } else if (ctx->filtered.len == 0 && ctx->all_items.len > 0) {
+            int64_t qw = width_of(fzt_str(&text));
+            fzt_draw_text(c, content_x + qw, y, s->loading ? STR("  searching…") : STR("  nothing found"),
+                          s->loading ? hint_style : on(fg_style(FZT_TITLE_ERROR_FG), prompt_bg), content_w - qw);
         } else if (cursor == ctx->query.len) {
             struct buf ghost = {0};
             struct buf whole = {0};

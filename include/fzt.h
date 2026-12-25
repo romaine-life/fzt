@@ -701,6 +701,8 @@ struct fzt_state {
     bool title_until_key;
     bool has_prompt_icon;
     bool has_inspect_target;
+    // Folders a search looks in are being read still.
+    bool loading;
 };
 
 void fzt_state_drop(struct fzt_state *s);
