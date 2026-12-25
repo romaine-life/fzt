@@ -1257,6 +1257,7 @@ STATUS static enum status session_loop(struct screen_io *io, struct platform_que
         bool searching = l.s.contexts.len == 1 && fzt_top(&l.s)->query.len > 0;
         if (searching && !l.searching) load_searched(&l.s, q, &l.loading, l.generation, &threads);
         l.searching = searching;
+        l.s.loading = l.loading.len > 0;
         // The menu is drawn before each event, as the Go loop draws before each poll: drawing
         // scrolls, and the next key or click reads that.
         if (paint(&painter, io, &l.s, &l.cfg, err) != status_ok) {

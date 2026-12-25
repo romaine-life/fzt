@@ -30,6 +30,8 @@ void fzt_scroll(struct fzt_context *ctx, size_t visible_count, int64_t space) {
         if (ctx->tree_cursor < ctx->tree_offset) ctx->tree_offset = ctx->tree_cursor;
         if (ctx->tree_cursor >= ctx->tree_offset + space) ctx->tree_offset = ctx->tree_cursor - space + 1;
     }
+    // A search that finds nothing closes the folders the one before had opened: the rows end above where it had scrolled to.
+    if (ctx->tree_cursor < 0 && ctx->tree_offset > visible - space) ctx->tree_offset = visible - space;
     if (ctx->tree_offset < 0 || visible <= space) ctx->tree_offset = 0;
 }
 
