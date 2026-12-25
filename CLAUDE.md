@@ -55,6 +55,8 @@ Where the C differs from the Rust is listed in the README and on ORD-180.
 
 ## Scoring Architecture
 
+A row whose name is what was typed comes first, however deep it lies, then those whose name begins with it (`fzt_score.typed`; capitals don't count, and a hyphen is a space). So `toggle` picks `toggle` and never `toggle-agent-sounds`, and `st` finds `steam` before a word that begins so inside a longer name (FZT2-3, 2026-12-24). Within each of the three, what follows decides.
+
 Scoring uses a `TieredScore` struct with three levels compared lexicographically (name first, then desc, then ancestor). Any name match always outranks any description match, which always outranks any ancestor match. No magic multipliers -- tier ordering is enforced by `TieredScore.Less()` comparison logic. Items whose scores are equal on all three tiers go to the shallower one, then keep the menu's order (a row, then what is under it, as the tree shows them), so a top-level folder beats an equally matching item inside another folder and a row higher in the menu beats an equal one lower down. The menu's order is the tree's, not the order rows are stored in: a folder a provider filled after the menu opened has its rows stored last but searched in its place (`DescendantsOfDepth`, FT-19).
 
 ### Match tiers (highest to lowest)

@@ -2,6 +2,7 @@
 #include "internal.h"
 
 int fzt_score_compare(struct fzt_score a, struct fzt_score b) {
+    if (a.typed != b.typed) return a.typed < b.typed ? -1 : 1;
     // The deeper a row lies, the more its name loses (fzt_filter_items). With nothing left, a name that has the word
     // still comes before what only a description has.
     if (a.name < 1 && b.name < 1 && a.whole != b.whole) return a.whole ? 1 : -1;
@@ -92,6 +93,15 @@ static bool should_search(size_t i, const struct fzt_ints *cols) {
     return false;
 }
 
+// Whether query, every word of which name has, is name or its beginning.
+static enum fzt_typed typed_of(str name, str query) {
+    struct fzt_fuzzy r = fzt_fuzzy_match(name, query);
+    const size_t n = r.indices.len;
+    const bool begins = n > 0 && r.indices.items[n - 1] == n - 1; // each character right after the one before
+    fzt_fuzzy_drop(&r);
+    return !begins ? fzt_typed_neither : n == utf8_count(name) ? fzt_typed_name : fzt_typed_start;
+}
+
 static void ensure_lists(struct fzt_index_lists *indices, size_t n) {
     while (indices->len < n) (void)FZT_PUSH(indices);
 }
@@ -104,6 +114,7 @@ bool fzt_score_item(const struct fzt_strings *fields, str query, const struct fz
     struct fzt_strings terms = {0};
     fzt_fields(query, &terms);
     bool found = true;
+    size_t in_name = 0;
     for (size_t t = 0; t < terms.len && found; t++) {
         str term = fzt_str(&terms.items[t]);
         struct fzt_fuzzy best_name = {0};
@@ -136,6 +147,7 @@ bool fzt_score_item(const struct fzt_strings *fields, str query, const struct fz
         }
         if (best_name.score > 0) {
             score->name += best_name.score;
+            in_name++;
             struct fzt_indexes *into = &indices->items[name_field];
             const struct fzt_indexes *at = &best_name.indices;
             for (size_t k = 0; k < at->len; k++) *FZT_PUSH(into) = at->items[k];
@@ -152,6 +164,7 @@ bool fzt_score_item(const struct fzt_strings *fields, str query, const struct fz
         fzt_fuzzy_drop(&best_name);
         fzt_fuzzy_drop(&best_desc);
     }
+    if (found && in_name > 0 && in_name == terms.len) score->typed = typed_of(fzt_str(&fields->items[0]), fzt_trim_space(query));
     fzt_strings_drop(&terms);
     if (!found) {
         *score = (struct fzt_score){0};
