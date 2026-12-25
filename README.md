@@ -9,6 +9,7 @@ each key does, and the renderer that draws it onto a cell screen. It is ported t
 (the Rust lives in this repository's history) for the C world (ORD-129, ORD-180). The Rust was a
 conversion of the Go fzt, and its rules are kept: a name match outranks a description match, which
 outranks an ancestor match, and equal scores go to the shallower row and then to the menu's order.
+Before all that comes a name typed in full, then one that begins with what was typed (2026-12-24).
 
 ## Use
 

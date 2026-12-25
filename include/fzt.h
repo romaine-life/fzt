@@ -313,8 +313,13 @@ void fzt_items_push_command(struct fzt_items *items, str name, str about, str ac
 
 // --- Scoring --------------------------------------------------------------------------------------
 
-// A match's score on each tier, compared name first, then description, then ancestor.
+// What was typed against a row's name: neither all of it nor its beginning, its beginning, or all of it.
+enum fzt_typed : uint8_t { fzt_typed_neither, fzt_typed_start, fzt_typed_name };
+
+// A match's score on each tier, compared name first, then description, then ancestor. A name typed in full comes before
+// all that, then one that begins with what was typed.
 struct fzt_score {
+    enum fzt_typed typed;
     int64_t name;
     int64_t desc;
     int64_t ancestor;

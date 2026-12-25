@@ -1,5 +1,6 @@
 // What keys, clicks and rows that come late do to the tree: a folder gone into stays in view and the
-// cursor rests in it, and a name is found however deep it lies. And why a pick failed is read whole.
+// cursor rests in it, a name is found however deep it lies, and one typed in full comes first. And why a pick failed is
+// read whole.
 #include "../src/internal.h"
 #include "check.h"
 
@@ -143,6 +144,34 @@ static void a_name_is_found_however_deep_it_lies(void) {
     tree_close(&t);
 }
 
+// The row Enter picks once text is typed.
+static bool typed_picks(const char *text, const char *want) {
+    struct tree t;
+    tree_open(&t,
+              STR("- {name: toggle-agent-sounds}\n"
+                  "- {name: agent toggle, description: toggle}\n"
+                  "- {name: strip toggle}\n"
+                  "- {name: links, children: [{name: a, children: [{name: Toggle}, {name: string lab}]}]}\n"),
+              nullptr);
+    type(&t, str_from(text));
+    const struct fzt_context *ctx = fzt_top(&t.s);
+    const str got = ctx->filtered.len > 0 ? fzt_item_name(&ctx->all_items.items[ctx->filtered.items[0].idx]) : STR("none");
+    const bool same = str_eq(got, str_from(want));
+    if (!same) fprintf(stderr, "%s picks %.*s\n", text, (int)got.len, got.ptr);
+    tree_close(&t);
+    return same;
+}
+
+static void a_name_typed_in_full_comes_first_then_one_that_begins_so(void) {
+    CHECK(typed_picks("toggle", "Toggle"));
+    CHECK(typed_picks("toggl", "toggle-agent-sounds"));
+    CHECK(typed_picks("st", "strip toggle"));
+    CHECK(typed_picks("str", "strip toggle"));
+    CHECK(typed_picks("string-lab", "string lab"));
+    CHECK(typed_picks("strin", "string lab"));
+    CHECK(typed_picks("agent sounds", "toggle-agent-sounds"));
+}
+
 static bool panel_shows(struct tree *t, str text, const char *want) {
     fzt_set_panel(&t->s, text, FZT_PANEL_FAILED);
     struct fzt_mem_screen screen;
@@ -178,6 +207,7 @@ int main(void) {
     late_rows_narrow_no_folder_searched_by_tag();
     a_folder_opened_where_it_stands_is_filled();
     a_name_is_found_however_deep_it_lies();
+    a_name_typed_in_full_comes_first_then_one_that_begins_so();
     a_long_line_of_a_result_goes_on_in_the_next_row();
     CHECK(alloc_live() == live);
     return check_end("tree_test");
