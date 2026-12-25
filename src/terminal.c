@@ -1016,6 +1016,28 @@ static void new_generation(struct loop *l) {
     l->searching = false;
 }
 
+// query in the search, as typed there.
+static void search_for(struct loop *l, const struct fzt_runes *query) {
+    struct fzt_context *ctx = fzt_top(&l->s);
+    fzt_runes_copy(&ctx->query, query);
+    ctx->cursor = (int64_t)query->len;
+    ctx->search_active = true;
+    fzt_filter_items(&l->s, &l->cfg, &l->sc);
+    fzt_update_query_expansion(&l->s);
+    fzt_sync_tree_cursor_to_top_match(&l->s);
+}
+
+// Where the config has the menu open: in its folder, with its words in the search.
+static void open_as_configured(struct loop *l) {
+    fzt_enter_configured_folder(&l->s, &l->cfg, &l->sc);
+    if (l->cfg.query.len > 0) {
+        struct fzt_runes query = {0};
+        fzt_runes_set(&query, fzt_str(&l->cfg.query));
+        search_for(l, &query);
+        FZT_LIST_DROP(&query);
+    }
+}
+
 // The same menu with other items. Keys can be taken between the reload's sending and its turn here, so what they typed
 // in the search stays, and finds its rows among the new ones, and he stays on his row: an Enter behind it would run
 // whatever came first.
@@ -1030,15 +1052,7 @@ static void reload(struct loop *l, struct fzt_items *items) {
     }
     new_generation(l);
     renew_state(s, &l->sc, items, &l->cfg, l->version);
-    if (query.len > 0) {
-        struct fzt_context *ctx = fzt_top(s);
-        fzt_runes_copy(&ctx->query, &query);
-        ctx->cursor = (int64_t)query.len;
-        ctx->search_active = true;
-        fzt_filter_items(s, &l->cfg, &l->sc);
-        fzt_update_query_expansion(s);
-        fzt_sync_tree_cursor_to_top_match(s);
-    }
+    if (query.len > 0) search_for(l, &query);
     FZT_LIST_DROP(&query);
     fzt_spot_back(s, &spot);
     s->row_gone = s->row_gone || elsewhere;
@@ -1211,7 +1225,7 @@ static bool on_live(struct loop *l, struct ev *e) {
         renew_state(&l->s, &l->sc, &e->items, &l->cfg, l->version);
         clear_input_item(l);
         l->asking = false;
-        fzt_enter_configured_folder(&l->s, &l->cfg, &l->sc);
+        open_as_configured(l);
         return false;
     case live_ask:
         fzt_enter_prompt_mode(&l->s, STR(FZT_INPUT_MODE), STR(ASK_ACTION), false, 0, fzt_str(&e->hint));
@@ -1243,7 +1257,7 @@ STATUS static enum status session_loop(struct screen_io *io, struct platform_que
     struct loop l = {.cfg = *cfg, .version = version, .live = live, .sink = sink};
     *cfg = (struct fzt_config){0};
     new_loop_state(&l.s, &l.sc, items, &l.cfg, version);
-    fzt_enter_configured_folder(&l.s, &l.cfg, &l.sc);
+    open_as_configured(&l);
     struct threads threads = {0};
     init_sync_check(&l.s, &l.cfg, q);
     struct painter painter = {0};
