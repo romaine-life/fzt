@@ -589,6 +589,7 @@ struct fzt_config {
     struct buf label;
     int64_t search_depth;
     bool hide_prompt_bar;
+    // The command panel from the start; without it, it comes once something is said on it.
     bool show_panel;
     bool folders_only;
     bool scoped_view;
@@ -886,7 +887,7 @@ int64_t fzt_key_popup_height(const struct fzt_state *s, int64_t h);
 // Shift+Backspace: every pushed context closed, every folder left, the search cleared.
 void fzt_go_home(struct fzt_state *s, const struct fzt_config *cfg);
 // The frame row of the first tree row.
-int64_t fzt_first_item_row(const struct fzt_context *ctx, const struct fzt_config *cfg);
+int64_t fzt_first_item_row(const struct fzt_state *s, const struct fzt_context *ctx, const struct fzt_config *cfg);
 // Where the `/` pop-up is drawn in a frame w wide and h tall; all 0 when closed.
 struct fzt_box {
     int64_t x;

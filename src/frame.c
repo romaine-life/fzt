@@ -6,12 +6,11 @@
 // A row a search or an opened folder picked sits this many rows down.
 #define REVEAL_MARGIN 2
 
-// How many rows fit for the tree in a view h tall, with the chrome border, show_panel and
-// hide_prompt_bar ask for.
-static int64_t tree_space(bool border, bool show_panel, bool hide_prompt_bar, int64_t h) {
+// How many rows fit for the tree in a view h tall, with the chrome border and hide_prompt_bar ask for, and panel
+// rows of the command panel.
+static int64_t tree_space(bool border, int64_t panel, bool hide_prompt_bar, int64_t h) {
     int64_t b = border ? 1 : 0;
-    int64_t y = b;
-    if (show_panel) y += FZT_PANEL_ROWS;
+    int64_t y = b + panel;
     if (!hide_prompt_bar) y += 3;
     return h - y - b;
 }
@@ -43,13 +42,13 @@ void fzt_layout(struct fzt_state *s, const struct fzt_config *cfg, int64_t h) {
         fzt_layout(s, cfg, h);
         s->contexts.len++;
         int64_t bh = fzt_key_popup_height(s, h);
-        int64_t space = tree_space(true, false, false, bh);
+        int64_t space = tree_space(true, 0, false, bh);
         struct fzt_context *ctx = fzt_top(s);
         fzt_visible_rows(ctx, false, &visible);
         fzt_scroll(ctx, visible.len, space);
     } else {
         fzt_tree_visible_items(s, &visible);
-        fzt_scroll(fzt_top(s), visible.len, tree_space(cfg->border, cfg->show_panel, cfg->hide_prompt_bar, h));
+        fzt_scroll(fzt_top(s), visible.len, tree_space(cfg->border, fzt_panel_rows(s, cfg), cfg->hide_prompt_bar, h));
     }
     FZT_LIST_DROP(&visible);
 }

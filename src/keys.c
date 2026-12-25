@@ -711,10 +711,9 @@ int64_t fzt_key_popup_height(const struct fzt_state *s, int64_t h) {
     return need < h ? need : h;
 }
 
-int64_t fzt_first_item_row(const struct fzt_context *ctx, const struct fzt_config *cfg) {
+int64_t fzt_first_item_row(const struct fzt_state *s, const struct fzt_context *ctx, const struct fzt_config *cfg) {
     int64_t border = cfg->border ? 1 : 0;
-    int64_t first = cfg->hide_prompt_bar ? border : border + 3;
-    if (cfg->show_panel) first += FZT_PANEL_ROWS;
+    int64_t first = (cfg->hide_prompt_bar ? border : border + 3) + fzt_panel_rows(s, cfg);
     if (ctx->headers.len > 0) first += 2;
     return first;
 }
@@ -733,7 +732,7 @@ struct fzt_box fzt_key_popup_box(const struct fzt_state *s, const struct fzt_con
     int64_t bh = (int64_t)popup->all_items.len + 5;
     if (bh > h) bh = h;
     const struct fzt_context *under = &s->contexts.items[s->contexts.len - 2];
-    int64_t first = fzt_first_item_row(under, cfg);
+    int64_t first = fzt_first_item_row(s, under, cfg);
     int64_t bottom = cfg->border ? h - 1 : h;
     int64_t anchor = popup_anchor(under, first);
     int64_t y = 0;
@@ -752,7 +751,7 @@ int64_t fzt_fit_rows(struct fzt_state *s, const struct fzt_config *cfg, int64_t 
     struct fzt_rows visible = {0};
     if (!fzt_key_popup_open(s) || s->contexts.len < 2) {
         fzt_tree_visible_items(s, &visible);
-        int64_t need = fzt_first_item_row(fzt_top_c(s), cfg) + (int64_t)visible.len + bottom;
+        int64_t need = fzt_first_item_row(s, fzt_top_c(s), cfg) + (int64_t)visible.len + bottom;
         FZT_LIST_DROP(&visible);
         return need < h ? need : h;
     }
@@ -760,7 +759,7 @@ int64_t fzt_fit_rows(struct fzt_state *s, const struct fzt_config *cfg, int64_t 
     int64_t bh = (int64_t)fzt_top_c(s)->all_items.len + 5;
     s->contexts.len--;
     const struct fzt_context *under = fzt_top_c(s);
-    int64_t first = fzt_first_item_row(under, cfg);
+    int64_t first = fzt_first_item_row(s, under, cfg);
     fzt_tree_visible_items(s, &visible);
     int64_t need = first + (int64_t)visible.len + bottom;
     int64_t anchor = popup_anchor(under, first);
@@ -790,7 +789,7 @@ static struct fzt_result click_unified_row(struct fzt_state *s, int64_t row, con
     struct fzt_rows visible = {0};
     fzt_tree_visible_items(s, &visible);
     struct fzt_context *ctx = fzt_top(s);
-    int64_t item_row = row - fzt_first_item_row(ctx, cfg);
+    int64_t item_row = row - fzt_first_item_row(s, ctx, cfg);
     int64_t vi = ctx->tree_offset + item_row;
     if (item_row < 0 || vi < 0 || (size_t)vi >= visible.len) {
         FZT_LIST_DROP(&visible);

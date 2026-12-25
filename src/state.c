@@ -148,6 +148,10 @@ void fzt_set_panel(struct fzt_state *s, str text, int32_t style) {
     s->panel.clipped = clipped;
 }
 
+int64_t fzt_panel_rows(const struct fzt_state *s, const struct fzt_config *cfg) {
+    return cfg->show_panel || s->panel.lines.len > 0 ? FZT_PANEL_ROWS : 0;
+}
+
 void fzt_describe(const struct fzt_state *s, struct buf *out) {
     const struct fzt_context *ctx = fzt_top_c(s);
     fzt_add(out, ctx->kind == fzt_context_command ? STR("ctx=palette") : STR("ctx=normal"));
