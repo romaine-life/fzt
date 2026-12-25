@@ -488,7 +488,8 @@ static int64_t draw_prompt_bar(struct fzt_canvas *c, const struct fzt_state *s, 
         fzt_text_drop(&before);
         if (fzt_tag_search_active(ctx)) {
             draw_tag_prompt(c, ctx, content_x, y, content_w, prompt_bg);
-        } else if (ctx->filtered.len == 0 && ctx->all_items.len > 0) {
+        } else if (ctx->filtered.len == 0 && ctx->tree_cursor < 0 && ctx->all_items.len > 0) {
+            // On a row the arrows went to, what stands here is its name, and nothing was looked for.
             int64_t qw = width_of(fzt_str(&text));
             fzt_draw_text(c, content_x + qw, y, s->loading ? STR("  searching…") : STR("  nothing found"),
                           s->loading ? hint_style : on(fg_style(FZT_TITLE_ERROR_FG), prompt_bg), content_w - qw);
