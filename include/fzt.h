@@ -205,19 +205,6 @@ struct fzt_style fzt_fg(fzt_color c);
 #define FZT_TICKED_ICON 0xF0132U
 #define FZT_UNTICKED_ICON 0xF0131U
 
-// The font a renderer painting pixels uses (fzt-picker's file dialog), and its size in points.
-#define FZT_DEFAULT_FONT_NAME "CaskaydiaMono NF"
-#define FZT_DEFAULT_FONT_SIZE 12U
-
-struct fzt_rgb {
-    uint8_t r, g, b;
-};
-#define FZT_BASE_BG_RGB ((struct fzt_rgb){0x1e, 0x1e, 0x2e})
-#define FZT_TEXT_FG_RGB ((struct fzt_rgb){0xcd, 0xd6, 0xf4})
-// A colour as a pixel renderer paints it: the named colours as Catppuccin Mocha, the 256-colour
-// palette as xterm's, an RGB colour as itself, the default as the default foreground.
-struct fzt_rgb fzt_color_to_rgb(fzt_color c);
-
 // --- ANSI in the input ----------------------------------------------------------------------------
 
 struct fzt_styled_rune {
