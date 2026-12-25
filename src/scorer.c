@@ -2,6 +2,9 @@
 #include "internal.h"
 
 int fzt_score_compare(struct fzt_score a, struct fzt_score b) {
+    // The deeper a row lies, the more its name loses (fzt_filter_items). With nothing left, a name that has the word
+    // still comes before what only a description has.
+    if (a.name < 1 && b.name < 1 && a.whole != b.whole) return a.whole ? 1 : -1;
     if (a.name != b.name) return a.name < b.name ? -1 : 1;
     if (a.desc != b.desc) return a.desc < b.desc ? -1 : 1;
     if (a.ancestor != b.ancestor) return a.ancestor < b.ancestor ? -1 : 1;
@@ -134,7 +137,9 @@ bool fzt_score_item(const struct fzt_strings *fields, str query, const struct fz
         if (best_name.score > 0) {
             score->name += best_name.score;
             struct fzt_indexes *into = &indices->items[name_field];
-            for (size_t k = 0; k < best_name.indices.len; k++) *FZT_PUSH(into) = best_name.indices.items[k];
+            const struct fzt_indexes *at = &best_name.indices;
+            for (size_t k = 0; k < at->len; k++) *FZT_PUSH(into) = at->items[k];
+            if (at->len > 1 && at->items[at->len - 1] - at->items[0] == at->len - 1) score->whole = true;
         } else if (best_desc.score > 0) {
             score->desc += best_desc.score;
             struct fzt_indexes *into = &indices->items[desc_field];

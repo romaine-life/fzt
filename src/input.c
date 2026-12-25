@@ -106,11 +106,6 @@ static struct fzt_result quit(struct fzt_state *s) {
     return fzt_action(STR("cancel"));
 }
 
-// Rests the cursor once the query is cleared at the top or in a scoped view.
-static void cleared_cursor(struct fzt_state *s, const struct fzt_config *cfg) {
-    if (fzt_top(s)->scope.len <= 1 || s->scoped_view) fzt_rest_cursor(s, cfg);
-}
-
 // Ctrl+U: empties the search box, in the folder you are in.
 static void clear_query(struct fzt_state *s, const struct fzt_config *cfg, const struct fzt_ints *sc) {
     struct fzt_context *ctx = fzt_top(s);
@@ -126,7 +121,7 @@ static void clear_query(struct fzt_state *s, const struct fzt_config *cfg, const
         fzt_matches_clear(&ctx->filtered);
     }
     if (in_folder) fzt_filter_items(s, cfg, sc);
-    cleared_cursor(s, cfg);
+    fzt_rest_cursor(s, cfg);
 }
 
 static void refilter(struct fzt_state *s, const struct fzt_config *cfg, const struct fzt_ints *sc) {
@@ -191,7 +186,7 @@ static void nav_backspace(struct fzt_state *s, const struct fzt_config *cfg, con
     if (has_query) {
         refilter(s, cfg, sc);
     } else {
-        cleared_cursor(s, cfg);
+        fzt_rest_cursor(s, cfg);
     }
     fzt_set_title(s, STR("⌫"), 5);
 }
@@ -526,7 +521,7 @@ static struct fzt_result search_escape(struct fzt_state *s, const struct fzt_con
             fzt_matches_clear(&ctx->filtered);
         }
         if (in_folder) fzt_filter_items(s, cfg, sc);
-        cleared_cursor(s, cfg);
+        fzt_rest_cursor(s, cfg);
         return fzt_none();
     }
     if (ctx->scope.len > 1) {
@@ -596,7 +591,7 @@ static void search_backspace(struct fzt_state *s, const struct fzt_config *cfg, 
             fzt_matches_clear(&ctx->filtered);
         }
         if (in_folder) fzt_filter_items(s, cfg, sc);
-        cleared_cursor(s, cfg);
+        fzt_rest_cursor(s, cfg);
         return;
     }
     refilter(s, cfg, sc);
@@ -614,8 +609,7 @@ static void search_right(struct fzt_state *s, const struct fzt_config *cfg, cons
             if (s->scoped_view) {
                 fzt_push_scope(s, row.idx, cfg, sc);
             } else if (!fzt_expanded(ctx, row.idx)) {
-                fzt_flag_set(&ctx->tree_expanded, row.idx, true);
-                fzt_reveal_folder(s, row.idx);
+                fzt_open_folder(s, row.idx);
             } else if ((size_t)(cur + 1) < visible.len) {
                 ctx->tree_cursor++;
             }

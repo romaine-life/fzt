@@ -22,9 +22,12 @@ int64_t fzt_find_in_all(const struct fzt_context *ctx, const struct fzt_match *m
     return m->idx < ctx->all_items.len ? (int64_t)m->idx : -1;
 }
 
-static void scopes_drop(struct fzt_scopes *scope) {
-    for (size_t i = 0; i < scope->len; i++) FZT_LIST_DROP(&scope->items[i].query);
-    FZT_LIST_DROP(scope);
+void fzt_scopes_clear(struct fzt_scopes *scope) {
+    for (size_t i = 0; i < scope->len; i++) {
+        FZT_LIST_DROP(&scope->items[i].query);
+        FZT_LIST_DROP(&scope->items[i].opened);
+    }
+    scope->len = 0;
 }
 
 void fzt_context_drop(struct fzt_context *ctx) {
@@ -36,7 +39,8 @@ void fzt_context_drop(struct fzt_context *ctx) {
     FZT_LIST_DROP(&ctx->tag_terms);
     fzt_flags_drop(&ctx->tree_expanded);
     fzt_flags_drop(&ctx->query_expanded);
-    scopes_drop(&ctx->scope);
+    fzt_scopes_clear(&ctx->scope);
+    FZT_LIST_DROP(&ctx->scope);
     fzt_matches_drop(&ctx->tab_ranking);
     fzt_key_actions_drop(&ctx->key_actions);
     fzt_text_drop(&ctx->key_for);
@@ -246,14 +250,22 @@ void fzt_state_new(struct fzt_state *s, struct fzt_items *items, const struct fz
 }
 
 void fzt_rest_cursor(struct fzt_state *s, const struct fzt_config *cfg) {
-    struct fzt_rows rows = {0};
-    fzt_tree_visible_items(s, &rows);
-    bool has_rows = rows.len > 0;
-    FZT_LIST_DROP(&rows);
-    bool picks = fzt_picks_folders(s, cfg);
     struct fzt_context *ctx = fzt_top(s);
     ctx->tree_cursor = -1;
-    if (!picks && has_rows) ctx->tree_cursor = 0;
+    const int64_t folder = s->scoped_view ? -1 : fzt_scope_parent(ctx);
+    if (folder >= 0) fzt_reveal_folder(s, (size_t)folder);
+    struct fzt_rows rows = {0};
+    fzt_tree_visible_items(s, &rows);
+    if (folder >= 0) {
+        for (size_t vi = 0; vi < rows.len; vi++) {
+            if (fzt_row_item(ctx, rows.items[vi])->parent_idx != folder) continue;
+            ctx->tree_cursor = (int64_t)vi;
+            break;
+        }
+    } else if (rows.len > 0 && !fzt_picks_folders(s, cfg)) {
+        ctx->tree_cursor = 0;
+    }
+    FZT_LIST_DROP(&rows);
 }
 
 bool fzt_picks_folders(const struct fzt_state *s, const struct fzt_config *cfg) {
@@ -425,32 +437,21 @@ void fzt_push_scope(struct fzt_state *s, size_t idx, const struct fzt_config *cf
     cur->offset = ctx->tree_offset;
     fzt_load_on_entry(s, idx);
     ctx = fzt_top(s);
-    bool was = fzt_expanded(ctx, idx);
     struct fzt_scope_level *level = FZT_PUSH(&ctx->scope);
     level->parent_idx = (int64_t)idx;
-    level->was_expanded = was;
+    for (int64_t p = (int64_t)idx; p >= 0; p = ctx->all_items.items[p].parent_idx) {
+        if (fzt_expanded(ctx, (size_t)p)) continue;
+        fzt_flag_set(&ctx->tree_expanded, (size_t)p, true);
+        *FZT_PUSH(&level->opened) = (size_t)p;
+    }
     fzt_children_of(&ctx->all_items, idx, &ctx->items);
-    fzt_flag_set(&ctx->tree_expanded, idx, true);
     ctx->search_active = true;
     ctx->query.len = 0;
     ctx->cursor = 0;
     fzt_flags_clear(&ctx->query_expanded);
     if (scoped) reset_scoped_cursor(ctx);
     fzt_filter_items(s, cfg, sc);
-    if (scoped) {
-        fzt_rest_cursor(s, cfg);
-        return;
-    }
-    fzt_reveal_folder(s, idx);
-    struct fzt_rows visible = {0};
-    fzt_tree_visible_items(s, &visible);
-    ctx = fzt_top(s);
-    int64_t next = ctx->tree_cursor + 1;
-    if (ctx->tree_cursor >= 0 && (size_t)next < visible.len &&
-        fzt_row_item(ctx, visible.items[next])->parent_idx == (int64_t)idx) {
-        ctx->tree_cursor = next;
-    }
-    FZT_LIST_DROP(&visible);
+    fzt_rest_cursor(s, cfg);
 }
 
 void fzt_reveal_folder(struct fzt_state *s, size_t idx) {
@@ -474,7 +475,8 @@ void fzt_pop_scope(struct fzt_state *s, const struct fzt_config *cfg, const stru
     if (ctx->scope.len <= 1) return;
     struct fzt_scope_level popped = ctx->scope.items[--ctx->scope.len];
     struct fzt_scope_level *prev = &ctx->scope.items[ctx->scope.len - 1];
-    if (!popped.was_expanded && popped.parent_idx >= 0) fzt_flag_remove(&ctx->tree_expanded, (size_t)popped.parent_idx);
+    for (size_t i = 0; i < popped.opened.len; i++) fzt_flag_remove(&ctx->tree_expanded, popped.opened.items[i]);
+    FZT_LIST_DROP(&popped.opened);
     FZT_LIST_DROP(&popped.query);
     if (prev->parent_idx < 0) {
         fzt_root_items_of(&ctx->all_items, &ctx->items);
