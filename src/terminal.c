@@ -1522,6 +1522,7 @@ static void native_run(void *arg) {
     platform_cond_broadcast(&ns->cond);
     platform_mutex_unlock(&ns->lock);
     if (!ns->taken) return;
+    tui_native_mouse_mode(pane, lang_mouse_mode_standard); // a drag selects text
     for (;;) {
         bool ready = false;
         struct error ended;
