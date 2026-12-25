@@ -318,6 +318,8 @@ struct fzt_score {
     int64_t name;
     int64_t desc;
     int64_t ancestor;
+    // A word of the search stands in the name, letter after letter.
+    bool whole;
 };
 
 int fzt_score_compare(struct fzt_score a, struct fzt_score b);
@@ -385,7 +387,9 @@ struct fzt_scope_level {
     int64_t cursor;
     int64_t index;
     int64_t offset;
-    bool was_expanded;
+    // The folders that entering this one opened, closed again on leaving it: itself, and those above it
+    // that only a search showed.
+    struct fzt_indexes opened;
 };
 
 struct fzt_scopes {
@@ -740,6 +744,8 @@ int64_t fzt_row_depth(const struct fzt_context *ctx, struct fzt_row row);
 // The state for items (taken), and the resolved search columns in search_cols.
 void fzt_state_new(struct fzt_state *s, struct fzt_items *items, const struct fzt_config *cfg,
                    struct fzt_ints *search_cols);
+// Puts the cursor where it rests with nothing typed: on the first row, and in a folder on its first
+// entry (on the folder itself where it has none).
 void fzt_rest_cursor(struct fzt_state *s, const struct fzt_config *cfg);
 bool fzt_picks_folders(const struct fzt_state *s, const struct fzt_config *cfg);
 void fzt_root_items_of(const struct fzt_items *items, struct fzt_indexes *out);
@@ -829,6 +835,8 @@ void fzt_spot_back(struct fzt_state *s, struct fzt_spot *spot);
 bool fzt_fill_folder(struct fzt_state *s, str path, struct fzt_items *rows, const struct fzt_config *cfg,
                      const struct fzt_ints *sc);
 void fzt_load_on_entry(struct fzt_state *s, size_t idx);
+// Opens a folder of the tree without going in (a click, Right in a search).
+void fzt_open_folder(struct fzt_state *s, size_t idx);
 // A path's parts, its root first, for Windows or Unix paths.
 void fzt_split_path_os(str p, bool windows, struct fzt_strings *out);
 void fzt_split_path(str p, struct fzt_strings *out);

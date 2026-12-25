@@ -173,6 +173,8 @@ static void app_pick(void *self, struct fzt_terminal_pick *pick, struct fzt_live
     struct app *a = self;
     a->picks++;
     fzt_add(&a->seen, fzt_str(&pick->kind));
+    if (pick->has_item) fzt_add(&a->seen, STR(" "));
+    if (pick->has_item) fzt_add(&a->seen, fzt_item_name(&pick->item));
     fzt_add(&a->seen, STR(";"));
     if (a->picks == 2) fzt_live_close(live);
 }
@@ -198,7 +200,32 @@ static void a_loop_hands_every_pick_to_the_app(void) {
     CHECK(fzt_terminal_run_loop_on(&screen, &items, &cfg, STR("v1"), &app, &err) == status_ok);
     CHECK(a.updated && a.dropped);
     CHECK(a.picks == 2);
-    CHECK(str_eq(fzt_str(&a.seen), STR("select;select;")));
+    CHECK(str_eq(fzt_str(&a.seen), STR("select radio;select radio;")));
+    fzt_served_input_drop(&input);
+    fzt_text_drop(&a.seen);
+    fzt_text_drop(&drawn);
+}
+
+// Into a folder, a pick of what was searched for, and Enter again with nothing typed. The Ctrl+C ends a
+// menu in which that Enter found nothing.
+static void a_pick_leaves_you_in_the_folder(void) {
+    struct buf drawn = {0};
+    fzt_add(&drawn, STR(""));
+    struct fzt_served screen;
+    struct fzt_served_input input;
+    fzt_served_open(&screen, &input, 40, 12, (struct fzt_served_output){.self = &drawn, .write = collect});
+    fzt_served_input(&input, STR("apps\rse\r\r\x03"));
+    struct app a = {0};
+    fzt_add(&a.seen, STR(""));
+    struct fzt_terminal_app app = {&a, app_setup, app_pick};
+    struct fzt_items items = {0};
+    struct error err;
+    CHECK(fzt_load_yaml(STR("- {name: alerts, action: a}\n"
+                            "- {name: apps, children: [{name: radio, action: r}, {name: search, action: s}]}\n"),
+                        &items, &err) == status_ok);
+    struct fzt_config cfg = {.tiered = true};
+    CHECK(fzt_terminal_run_loop_on(&screen, &items, &cfg, STR("v1"), &app, &err) == status_ok);
+    CHECK(str_eq(fzt_str(&a.seen), STR("select search;select radio;")));
     fzt_served_input_drop(&input);
     fzt_text_drop(&a.seen);
     fzt_text_drop(&drawn);
@@ -644,6 +671,7 @@ int main(void) {
     a_served_menu_picks_what_is_typed();
     a_served_menu_hung_up_is_cancelled();
     a_loop_hands_every_pick_to_the_app();
+    a_pick_leaves_you_in_the_folder();
     a_reload_keeps_what_he_typed();
     a_long_search_keeps_its_cursor_in_the_box();
     a_cell_screen_draws_cells_and_takes_typed_keys();

@@ -24,6 +24,9 @@ void fzt_stable_sort(void *items, size_t n, size_t size, bool (*less)(const void
 // than one: İ lowers to i and U+0307, ß uppers to SS.
 str fzt_case_of(struct buf *scratch, str c, bool upper);
 
+// Leaves every folder gone into: no level is left.
+void fzt_scopes_clear(struct fzt_scopes *scope);
+
 // xterm's 256 colours as tcell has them.
 struct fzt_rgb fzt_xterm_rgb(uint8_t n);
 // Go's strconv.FormatFloat(f, 'g', -1, 64), as yaml.v3 writes a float (appended).

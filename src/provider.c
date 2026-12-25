@@ -163,6 +163,14 @@ static bool is_under(const struct fzt_items *all, int64_t idx, size_t ancestor) 
     return false;
 }
 
+// Whether the folder at idx, or one under it, was gone into: its rows stay as they are.
+static bool entered(const struct fzt_context *ctx, size_t idx) {
+    for (size_t i = 0; i < ctx->scope.len; i++) {
+        if (is_under(&ctx->all_items, ctx->scope.items[i].parent_idx, idx)) return true;
+    }
+    return false;
+}
+
 void fzt_spot_take(const struct fzt_state *s, struct fzt_spot *spot) {
     *spot = (struct fzt_spot){0};
     const struct fzt_context *ctx = fzt_top_c(s);
@@ -227,12 +235,9 @@ bool fzt_fill_folder(struct fzt_state *s, str path, struct fzt_items *rows, cons
         fzt_items_drop(rows);
         return false;
     }
-    for (size_t i = 0; i < ctx->scope.len; i++) {
-        int64_t p = ctx->scope.items[i].parent_idx;
-        if (p >= 0 && is_under(&ctx->all_items, p, idx)) {
-            fzt_items_drop(rows);
-            return false;
-        }
+    if (entered(ctx, idx)) {
+        fzt_items_drop(rows);
+        return false;
     }
     bool top = s->contexts.len == 1;
     if (top && ctx->nav_mode) {
@@ -255,7 +260,10 @@ bool fzt_fill_folder(struct fzt_state *s, str path, struct fzt_items *rows, cons
     drop_children(ctx, idx);
     fzt_splice_children(ctx, idx, rows);
     if (!top) return true;
-    if (ctx->query.len > 0) {
+    // The name of the row, which the arrows write into the search box, is no search: one by tag would leave that row
+    // alone.
+    const bool walked = ctx->nav_mode && ctx->filtered.len == 0 && ctx->tag_terms.len == 0;
+    if (ctx->query.len > 0 && !walked) {
         fzt_filter_items(s, cfg, sc);
         if (!ctx->nav_mode) {
             fzt_update_query_expansion(s);
@@ -279,6 +287,12 @@ void fzt_load_on_entry(struct fzt_state *s, size_t idx) {
         fzt_splice_children(ctx, idx, &rows);
     }
     fzt_text_drop(&path);
+}
+
+void fzt_open_folder(struct fzt_state *s, size_t idx) {
+    if (!entered(fzt_top_c(s), idx)) fzt_load_on_entry(s, idx);
+    fzt_flag_set(&fzt_top(s)->tree_expanded, idx, true);
+    fzt_reveal_folder(s, idx);
 }
 
 // The child of parent (-1: a top row) named name, any case.

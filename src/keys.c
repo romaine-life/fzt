@@ -616,8 +616,7 @@ str fzt_key_popup_for(const struct fzt_state *s) {
 void fzt_go_home(struct fzt_state *s, const struct fzt_config *cfg) {
     while (s->contexts.len > 1) fzt_pop_context(s);
     struct fzt_context *ctx = fzt_top(s);
-    for (size_t i = 0; i < ctx->scope.len; i++) FZT_LIST_DROP(&ctx->scope.items[i].query);
-    ctx->scope.len = 0;
+    fzt_scopes_clear(&ctx->scope);
     FZT_PUSH(&ctx->scope)->parent_idx = -1;
     if (cfg->tiered) fzt_root_items_of(&ctx->all_items, &ctx->items);
     ctx->query.len = 0;
@@ -806,9 +805,11 @@ static struct fzt_result click_unified_row(struct fzt_state *s, int64_t row, con
         return fzt_none();
     }
     if (item->has_children) {
-        bool open = !fzt_expanded(ctx, tr.idx);
-        fzt_flag_set(&ctx->tree_expanded, tr.idx, open);
-        if (open) fzt_reveal_folder(s, tr.idx);
+        if (fzt_expanded(ctx, tr.idx)) {
+            fzt_flag_set(&ctx->tree_expanded, tr.idx, false);
+        } else {
+            fzt_open_folder(s, tr.idx);
+        }
         return fzt_none();
     }
     if (fzt_is_check_row(ctx, item)) {
