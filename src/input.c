@@ -618,6 +618,30 @@ static void search_right(struct fzt_state *s, const struct fzt_config *cfg, cons
     FZT_LIST_DROP(&visible);
 }
 
+// "home inventory", typed where there is a folder Home too: the space went into the folder, and nothing there is called
+// so. With a row outside it whose name begins with all that was typed, the folder is left, and that row is the one.
+static void name_past_folder(struct fzt_state *s, const struct fzt_config *cfg, const struct fzt_ints *sc) {
+    struct fzt_context *ctx = fzt_top(s);
+    if (ctx->scope.len < 2) return;
+    const struct fzt_scope_level *outer = &ctx->scope.items[ctx->scope.len - 2];
+    if (outer->query.len == 0) return;
+    struct fzt_runes typed = {0};
+    fzt_runes_copy(&typed, &outer->query);
+    *FZT_PUSH(&typed) = ' ';
+    for (size_t i = 0; i < ctx->query.len; i++) *FZT_PUSH(&typed) = ctx->query.items[i];
+    struct buf text = {0};
+    fzt_runes_text(&typed, &text);
+    if (fzt_name_starts(s, cfg, outer->parent_idx, fzt_str(&text))) {
+        fzt_pop_scope(s, cfg, sc);
+        ctx->search_active = true;
+        fzt_runes_copy(&ctx->query, &typed);
+        ctx->cursor = (int64_t)typed.len;
+        refilter(s, cfg, sc);
+    }
+    fzt_text_drop(&text);
+    FZT_LIST_DROP(&typed);
+}
+
 static struct fzt_result search_rune(struct fzt_state *s, uint32_t ch, const struct fzt_config *cfg,
                                      const struct fzt_ints *sc) {
     struct fzt_context *ctx = fzt_top(s);
@@ -666,6 +690,7 @@ static struct fzt_result search_rune(struct fzt_state *s, uint32_t ch, const str
     *FZT_PUSH(&ctx->query) = ch;
     ctx->cursor = (int64_t)ctx->query.len;
     refilter(s, cfg, sc);
+    if (ctx->filtered.len == 0 && cfg->tiered) name_past_folder(s, cfg, sc);
     return fzt_none();
 }
 

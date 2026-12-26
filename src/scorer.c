@@ -93,8 +93,7 @@ static bool should_search(size_t i, const struct fzt_ints *cols) {
     return false;
 }
 
-// Whether query, every word of which name has, is name or its beginning.
-static enum fzt_typed typed_of(str name, str query) {
+enum fzt_typed fzt_typed_of(str name, str query) {
     struct fzt_fuzzy r = fzt_fuzzy_match(name, query);
     const size_t n = r.indices.len;
     const bool begins = n > 0 && r.indices.items[n - 1] == n - 1; // each character right after the one before
@@ -164,7 +163,7 @@ bool fzt_score_item(const struct fzt_strings *fields, str query, const struct fz
         fzt_fuzzy_drop(&best_name);
         fzt_fuzzy_drop(&best_desc);
     }
-    if (found && in_name > 0 && in_name == terms.len) score->typed = typed_of(fzt_str(&fields->items[0]), fzt_trim_space(query));
+    if (found && in_name > 0 && in_name == terms.len) score->typed = fzt_typed_of(fzt_str(&fields->items[0]), fzt_trim_space(query));
     fzt_strings_drop(&terms);
     if (!found) {
         *score = (struct fzt_score){0};

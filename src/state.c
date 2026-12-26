@@ -544,9 +544,30 @@ static bool ranks_before(const void *a, const void *b, void *data) {
     return all->items[x->idx].depth < all->items[y->idx].depth;
 }
 
+// The rows a tiered search in folder parent (-1: the top) looks through, added to out.
+static void search_pool(const struct fzt_state *s, const struct fzt_config *cfg, int64_t parent, struct fzt_indexes *out) {
+    const struct fzt_items *all = &fzt_top_c(s)->all_items;
+    if (s->scoped_view) fzt_descendants_of_depth(all, parent, 1, out);
+    else if (cfg->search_depth > 0) fzt_descendants_of_depth(all, parent, cfg->search_depth, out);
+    else fzt_descendants_of(all, parent, out);
+}
+
+bool fzt_name_starts(const struct fzt_state *s, const struct fzt_config *cfg, int64_t parent, str typed) {
+    const struct fzt_context *ctx = fzt_top_c(s);
+    struct fzt_indexes pool = {0};
+    search_pool(s, cfg, parent, &pool);
+    bool starts = false;
+    for (size_t i = 0; i < pool.len && !starts; i++) {
+        const struct fzt_item *item = &ctx->all_items.items[pool.items[i]];
+        starts = item->fields.len > 0 && fzt_is_searchable(ctx, pool.items[i]) &&
+                 fzt_typed_of(fzt_str(&item->fields.items[0]), typed) != fzt_typed_neither;
+    }
+    FZT_LIST_DROP(&pool);
+    return starts;
+}
+
 void fzt_filter_items(struct fzt_state *s, const struct fzt_config *cfg, const struct fzt_ints *sc) {
     bool tag_on = fzt_tag_search_on(s);
-    bool scoped = s->scoped_view;
     struct fzt_context *ctx = fzt_top(s);
     fzt_tag_terms_clear(&ctx->tag_terms);
     fzt_matches_clear(&ctx->filtered);
@@ -558,14 +579,7 @@ void fzt_filter_items(struct fzt_state *s, const struct fzt_config *cfg, const s
     fzt_query_text(ctx, &query);
     struct fzt_indexes pool = {0};
     if (cfg->tiered) {
-        int64_t parent = fzt_scope_parent(ctx);
-        if (scoped) {
-            fzt_descendants_of_depth(&ctx->all_items, parent, 1, &pool);
-        } else if (cfg->search_depth > 0) {
-            fzt_descendants_of_depth(&ctx->all_items, parent, cfg->search_depth, &pool);
-        } else {
-            fzt_descendants_of(&ctx->all_items, parent, &pool);
-        }
+        search_pool(s, cfg, fzt_scope_parent(ctx), &pool);
     } else {
         for (size_t i = 0; i < ctx->items.len; i++) *FZT_PUSH(&pool) = ctx->items.items[i];
     }
