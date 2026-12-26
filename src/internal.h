@@ -59,6 +59,10 @@ void fzt_scroll(struct fzt_context *ctx, size_t visible, int64_t space);
 // What Tab would complete the query (query, as text) with: the rest of the top match's name when
 // it starts with the query, case folded; set in out, false when there is none.
 bool fzt_name_ghost(const struct fzt_context *ctx, str query, struct buf *out);
+// Whether query, all of which name has in its order, is name or its beginning.
+enum fzt_typed fzt_typed_of(str name, str query);
+// Whether a row that a tiered search in folder parent (-1: the top) looks through has a name that typed is, or begins.
+bool fzt_name_starts(const struct fzt_state *s, const struct fzt_config *cfg, int64_t parent, str typed);
 
 // --- Sizes in counter files, overflow-checked (the counter's rule, kb c-world-zones-and-rules). No real
 // input reaches an overflow, so one is a fault.
