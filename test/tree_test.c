@@ -36,7 +36,7 @@ static void type(struct tree *t, str text) {
 }
 
 static void click(struct tree *t, int64_t row) {
-    const int64_t y = fzt_first_item_row(fzt_top(&t->s), &t->cfg) + row;
+    const int64_t y = fzt_first_item_row(&t->s, fzt_top(&t->s), &t->cfg) + row;
     struct fzt_result r = fzt_click_unified_row_result(&t->s, y, &t->cfg, 40);
     fzt_result_drop(&r);
 }
@@ -191,7 +191,6 @@ static bool panel_shows(struct tree *t, str text, const char *want) {
 static void a_long_line_of_a_result_goes_on_in_the_next_row(void) {
     struct tree t;
     tree_open(&t, MENU, nullptr);
-    t.cfg.show_panel = true;
     CHECK(panel_shows(&t, STR("nothing was changed: this PC couldn't sign in to home-hub"),
                       "│ nothing was changed: this PC         │\n│ couldn't sign in to home-hub         │\n"));
     CHECK(panel_shows(&t, STR("one\ntwo\na third line that has more to say than its row holds"),

@@ -674,7 +674,7 @@ void fzt_draw_tree(struct fzt_canvas *c, struct fzt_state *s, const struct fzt_c
         border_offset = 1;
     }
 
-    if (cfg->show_panel) {
+    if (fzt_panel_rows(s, cfg) > 0) {
         draw_panel(c, &s->panel, border_offset, y, w);
         y += FZT_PANEL_ROWS;
     }
