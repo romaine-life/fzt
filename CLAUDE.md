@@ -20,11 +20,8 @@ host session and `src/terminal.c` the terminal loop. `include/fzt.h` is the whol
 
 ## Building
 
-In an ix/ix checkout (its ix.md, §8.1), naming this one's folder:
-
-```sh
-bootstrap test ix/fzt=<this checkout>
-```
+In a session in ix, ix's `build` tool checks this part, builds it and runs its tests from the session's files; outside ix
+`genesis part ix/fzt:<branch>` does, from a pushed branch. `pull-request land` hands the branch in: nobody merges.
 
 The tests (`test/`, the Rust's tests ported) run under ASan and UBSan, and a test that leaks fails.
 The house rules hold (kb c-world-strangers-enforced): OS calls go through ix/platform, and fzt
