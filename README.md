@@ -112,9 +112,8 @@ Where the C differs from the Rust:
 
 ## Build and test
 
-In an ix/ix checkout (its ix.md, §8.1), naming this one's folder:
-
-    bootstrap test ix/fzt=<this checkout>
+In a session in ix, ix's `build` tool checks this part, builds it and runs its tests from the session's files; outside ix
+`genesis part ix/fzt:<branch>` does, from a pushed branch. `pull-request land` hands the branch in: nobody merges.
 
 The tests run under ASan and UBSan, and a test that leaks fails.
 
